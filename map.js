@@ -59,9 +59,9 @@ let edgeLabelBoxes = [], edgeLabelScale=1;
 function iconButton(action, glyph, label, extra = '') {
   return `<button type="button" class="icon-button" data-action="${action}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" ${extra}>${icon(glyph,17)}</button>`;
 }
-function typeTag(type) {
+function typeTag(type,caption=NODE_TYPES[type].name) {
   const info = NODE_TYPES[type];
-  return `<span class="type-tag" style="--node-color:${info.color}">${icon(info.icon,13)}${info.name}</span>`;
+  return `<span class="type-tag" style="--node-color:${info.color}">${icon(info.icon,13)}${caption}</span>`;
 }
 function graphBounds(nodes = chapterNodes()) {
   if (!nodes.length) return { x:0, y:0, w:500, h:320 };
@@ -129,14 +129,17 @@ function cardMarkup(n) {
   const chapterBadge=exits.length===1?'Глава '+(project().chapters.findIndex(c=>c.id===exits[0].chapter)+1):'В другие главы';
   const footer = n.type === 'choice' ? `<button class="card-variants" data-action="edit-choice" data-id="${idAttr(n.id)}" title="Написать или изменить варианты выбора">${icon('branch',13)}Варианты${outputs?' · '+outputs:''}${icon('edit',11)}</button>`
     : n.type === 'dialogue' && n.lines.length ? icon('bubbles',13) + lineCount(n.lines.length)
-    : n.type === 'ending' ? icon('ending',13) + 'Конец ветки' : '';
-  const start = chapterById(ui.chapter)?.start === n.id;
-  const route=overview.memory?(overview.memory.visited.has(n.id)?' chapter-on-path':' chapter-off-path'):loreCardClass(n.id);
+    : n.type === 'ending' ? icon('ending',13) + (outputs?'Есть продолжение':'Конец ветки') : '';
+  const origins=overview.starts.chapters.get(n.chapter).arrivals.get(n.id);
+  const firstOrigin=origins&&nodeById(origins.values().next().value);
+  const start=origins?.size>1?'Общее начало · '+countWords(origins.size,['ветка','ветки','веток']):firstOrigin?afterOrigin(firstOrigin):chapterById(ui.chapter)?.start===n.id?'Начало':'';
+  const branch=overview.entryFocus;
+  const route=branch?(branch.nodes.has(n.id)?' origin-on':branch.limited?'':' origin-off'):overview.memory?(overview.memory.visited.has(n.id)?' chapter-on-path':' chapter-off-path'):loreCardClass(n.id);
   const next=(n.type==='scene'||n.type==='dialogue')?`<div class="scene-next-actions"><button data-action="next-scene" data-id="${idAttr(n.id)}" aria-label="Добавить следующую сцену">${icon('plus',12)}Сцена</button><button data-action="new-choice" data-id="${idAttr(n.id)}" aria-label="Добавить выбор после сцены">${icon('branch',12)}Выбор</button></div>`:'';
   return `<article id="card-${idAttr(n.id)}" class="node-card node-${n.type}${selected ? ' selected' : ''}${n.art ? ' illustrated' : ''}${topPorts.has(n.id)?' top-port':''}${route}" style="left:${pos.x}px;top:${pos.y}px;width:${b.w}px;height:${b.h}px;${typedStyle(n)}" data-node="${idAttr(n.id)}" role="button" tabindex="0" aria-label="${escapeHtml(NODE_TYPES[n.type].name+' '+n.title)}" aria-pressed="${selected}">
-    ${start ? '<div class="start-label">'+icon('play',10)+'Начало</div>' : ''}
+    ${start?`<div class="start-label${origins?' origin-label':''}" ${origins?'title="'+esc([...origins].map(id=>afterOrigin(nodeById(id))).join(' · '))+'"':''} style="--label-color:${origins?.size===1?chapterOriginColor(firstOrigin):'#d5c7e9'}">${icon(origins?'branch':'play',12)}<span>${esc(start)}</span></div>`:''}
     ${n.art === 'radio' ? '<div class="node-art" role="img" aria-label="Старый приёмник в лесной сторожке"></div>' : ''}
-    <div class="node-content"><div class="node-meta">${typeTag(n.type)}<span class="node-number">${needsContinuation(n,outputs)?'<span class="pending-mark" title="Без продолжения" aria-label="Без продолжения">'+icon('edit',12)+'</span>':''}${n.important?'<span class="important-mark" title="Ключевой момент" aria-label="Ключевой момент">'+icon('spark',12)+'</span>':''}#${pad(n.no)}</span></div>
+    <div class="node-content"><div class="node-meta">${typeTag(n.type,chapterTypeName(n,outgoing))}<span class="node-number">${needsContinuation(n,outputs)?'<span class="pending-mark" title="Без продолжения" aria-label="Без продолжения">'+icon('edit',12)+'</span>':''}${n.important?'<span class="important-mark" title="Ключевой момент" aria-label="Ключевой момент">'+icon('spark',12)+'</span>':''}#${pad(n.no)}</span></div>
     <h3>${escapeHtml(n.title || 'Без названия')}</h3>
     ${footer ? '<div class="node-detail">'+footer+'</div>' : '<p class="node-summary">'+escapeHtml(n.description)+'</p>'}${next}</div>
     ${exits.length?`<button class="chapter-exit" data-action="other-chapters" data-id="${idAttr(n.id)}" title="Перейти к продолжению в другой главе">${icon('layers',11)}${chapterBadge}${icon('arrow',11)}</button>`:''}
@@ -146,7 +149,8 @@ function cardMarkup(n) {
 function renderMap() {
   const nodes = chapterNodes();
   prepareNarrowMap(nodes);
-  document.getElementById('workspace').innerHTML = `<section class="map-pane" id="map-pane" aria-label="Интерактивная карта сюжета" tabindex="0">
+  const origin=nodeById(overview.originByChapter.get(ui.chapter));
+  document.getElementById('workspace').innerHTML = `<section class="map-pane" id="map-pane" aria-label="Интерактивная карта сюжета" tabindex="0" style="--origin-color:${origin?chapterOriginColor(origin):'#c7b4ff'}">
     <div id="world" class="world"><svg id="edges" class="edge-layer" aria-hidden="true"></svg><div id="edge-labels"></div><div id="nodes">${nodes.map(cardMarkup).join('')}</div><svg class="edge-layer ghost-layer" aria-hidden="true"><path id="connector-preview"/></svg></div>
     <div class="canvas-tools floating" role="toolbar" aria-label="Инструменты карты">
       ${iconButton('tool','pointer','Выделение (V)','data-tool="pointer"') }
@@ -158,7 +162,7 @@ function renderMap() {
     <button id="show-inspector" class="show-inspector floating icon-button" data-action="show-inspector" title="Открыть детали узла" aria-label="Открыть детали узла">${icon('panel',16)}<span>Детали</span></button>
     ${!nodes.length ? '<div class="empty-map"><div class="empty-symbol">'+icon('map',30)+'</div><h3>С чего начнётся глава?</h3><div class="first-actions"><button class="btn primary" data-action="first-scene">'+icon('scene',16)+'Написать сцену</button><button class="btn subtle" data-action="new-choice">'+icon('choice',16)+'Начать с выбора</button></div></div>' : ''}
     <div class="camera-controls floating">${iconButton('zoom-out','minus','Уменьшить масштаб')}<button id="zoom-value" class="zoom-number" data-action="actual-size" title="Масштаб 100%">100%</button>${iconButton('zoom-in','plus','Увеличить масштаб')}<span class="tool-divider"></span>${iconButton('fit','fit','Показать всю карту (F)')}</div>
-    ${overview.memory?`<div class="chapter-route-note floating"><button data-action="all-chapters">${icon('eye',14)}Ветка на шкале</button>${iconButton('clear-chapter-route','x','Снять выделение ветки')}</div>`:overview.loreId?`<div class="chapter-route-note floating"><button data-action="all-chapters">${icon('book',14)}${esc(project().lore.find(l=>l.id===overview.loreId).title)}</button>${iconButton('clear-lore-focus','x','Снять подсветку лора')}</div>`:''}
+    ${overview.entryFocus?'':overview.memory?`<div class="chapter-route-note floating"><button data-action="all-chapters">${icon('eye',14)}Ветка на шкале</button>${iconButton('clear-chapter-route','x','Снять выделение ветки')}</div>`:overview.loreId?`<div class="chapter-route-note floating"><button data-action="all-chapters">${icon('book',14)}${esc(project().lore.find(l=>l.id===overview.loreId).title)}</button>${iconButton('clear-lore-focus','x','Снять подсветку лора')}</div>`:''}
     ${nodes.length ? '<button id="minimap" class="minimap" data-action="minimap" title="Перейти в эту область карты" aria-label="Мини-карта. Перейти в эту область"><svg id="mini-svg" aria-hidden="true"></svg></button>' : ''}
     </section><aside id="inspector" class="inspector" aria-label="Детали узла"></aside>`;
   drawEdges(); renderInspector(); syncMapTools(); applyCamera();
@@ -265,13 +269,15 @@ function drawEdges() {
   // Connection handles have a fixed screen size as the map zooms.
   const grip=25/camera.scale+2;
   const markers=Object.entries(NODE_TYPES).map(([type,t])=>`<marker id="tip-${type}" viewBox="0 0 8 8" refX="7.6" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 L2 4Z" fill="${t.color}"/></marker>`).join('');
-  const routeTip='<marker id="tip-route" viewBox="0 0 8 8" refX="7.6" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 L2 4Z" fill="#97e4c5"/></marker>';
+  const routeTip=`<marker id="tip-route" viewBox="0 0 8 8" refX="7.6" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 L2 4Z" fill="${overview.entryFocus?'var(--origin-color)':'#97e4c5'}"/></marker>`;
   const boxes=new Map(chapterNodes().map(n=>[n.id,nodeBounds(n)]));
   const paths=[`<defs>${markers}${routeTip}</defs>`], labels=[], anchors=[];
   for (const e of chapterEdges()) {
     const a=nodeById(e.from), b=nodeById(e.to), g=wire(a,b,e);
-    const onPath=overview.memory?.chosen.has(e.id), faded=overview.memory&&!onPath;
-    const type=a.type==='choice'?b.type:a.type, color=onPath?'#97e4c5':NODE_TYPES[type].color;
+    const branch=overview.entryFocus;
+    const onPath=branch?branch.edges.has(e.id):overview.memory?.chosen.has(e.id);
+    const faded=!onPath&&(branch?!branch.limited:overview.memory);
+    const type=a.type==='choice'?b.type:a.type, color=onPath?(branch?'var(--origin-color)':'#97e4c5'):NODE_TYPES[type].color;
     const conditional=!!e.rules?.length, caption=edgeCaption(e);
     const hint=escapeHtml((e.label||'Переход к «'+b.title+'»')+'\nИзменить подпись и условия перехода');
     paths.push(`<path class="wire-line" d="${g.d}" stroke="${color}" stroke-width="${onPath?3:1.7}" fill="none" opacity="${faded?.3:.9}" ${faded?'stroke-dasharray="5 3"':''} marker-end="url(#tip-${onPath?'route':type})"/><path class="wire-hit" d="${g.d}" data-action="edit-edge" data-id="${idAttr(e.id)}"><title>${hint}</title></path>`);

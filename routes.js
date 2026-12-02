@@ -55,7 +55,7 @@ function previousFork(p,index,path) {
 
 // A single route needs only the rules on its way to the destination. For
 // preview alternatives, keep earlier choices that can affect later scenes too.
-function searchStoryRoutes(p,index,target,{finalEdge=null,prefix=null,limit=1}={}) {
+function searchStoryRoutes(p,index,target,{finalEdge=null,prefix=null,limit=1,intoChapter=null}={}) {
   if (!index.nodes.has(target)) return {paths:[]};
   const alternatives=limit>1;
   const ancestors = new Set([target]), pending = [target];
@@ -89,6 +89,16 @@ function searchStoryRoutes(p,index,target,{finalEdge=null,prefix=null,limit=1}={
       }
     }
   }
+  // For a chapter branch, keep the full decision history up to its named
+  // origin. After crossing that boundary, explore only the destination chapter.
+  if(intoChapter){
+    for(const node of p.nodes){
+      if(node.chapter!==intoChapter&&node.id!==target)continue;
+      for(const edge of index.outgoing.get(node.id)){
+        if(index.nodes.get(edge.to).chapter===intoChapter)collectRules(edge);
+      }
+    }
+  }
   const first = p.chapters.find(c => c.start)?.start;
   let roots = [first], initialMask=0n;
   if (prefix?.length) {
@@ -100,16 +110,25 @@ function searchStoryRoutes(p,index,target,{finalEdge=null,prefix=null,limit=1}={
     roots = [...ancestors].filter(id=>!index.incoming.get(id).length);
     if (!roots.length) roots = [p.chapters.find(c=>ancestors.has(c.start))?.start || target];
   }
-  const states = [], seen = new Map(), paths=[];
+  const states = [], seen = new Map(), paths=[], reached=new Map(), transitions=new Set();
   let limited=false;
-  function enqueue(node,mask,parent,via,branch) {
+  function enqueue(node,mask,parent,via,branch,inside=false) {
     let masks = seen.get(node);
     if (!masks) { masks=new Set(); seen.set(node,masks); }
-    const key=alternatives?mask.toString(36)+'/'+branch:mask;
+    const key=intoChapter?(mask<<1n)|BigInt(inside):alternatives?mask.toString(36)+'/'+branch:mask;
     if (masks.has(key)) return;
     if(states.length>=30000){limited=true;return;}
     masks.add(key);
-    states.push({node,mask,parent,via,branch});
+    if(inside&&!reached.has(node))reached.set(node,states.length);
+    states.push({node,mask,parent,via,branch,inside});
+  }
+  function pathAt(i) {
+    const path=[];
+    for(let cursor=i;cursor!==-1;cursor=states[cursor].parent){
+      const {node,via}=states[cursor];
+      path.push({node,via});
+    }
+    return path.reverse();
   }
   for (const root of roots) enqueue(root,initialMask|(flags.node.get(root)||0n),-1,prefix?.at(-1)?.via||null,alternatives?'root/'+root:'');
   let activeMask = 0n;
@@ -121,25 +140,29 @@ function searchStoryRoutes(p,index,target,{finalEdge=null,prefix=null,limit=1}={
   for (let i=0; i<states.length; i++) {
     const state = states[i];
     activeMask = state.mask;
-    if (state.node===target && (!finalEdge || transitionOpen(finalEdge,memory))) {
+    if (!intoChapter && state.node===target && (!finalEdge || transitionOpen(finalEdge,memory))) {
       if(paths.length===limit)return {paths,limited:true};
-      const path=[];
-      for (let cursor=i; cursor!==-1; cursor=states[cursor].parent) {
-        const {node,via}=states[cursor];
-        path.push({node,via});
-      }
-      path.reverse();
+      const path=pathAt(i);
       if (finalEdge) path.push({node:finalEdge.to,via:finalEdge.id});
       paths.push(prefix?.length ? prefix.slice(0,-1).concat(path) : path);
       if(!alternatives)return {paths,limited:false};
     }
     const outgoing=index.outgoing.get(state.node);
     for (const edge of outgoing) {
-      if (!ancestors.has(edge.to) || !transitionOpen(edge,memory)) continue;
+      const inDestination=!!intoChapter&&index.nodes.get(edge.to).chapter===intoChapter;
+      const inside=inDestination&&(state.inside||state.node===target);
+      if(!inside&&(state.inside||!ancestors.has(edge.to)))continue;
+      if(!transitionOpen(edge,memory))continue;
       const mask=activeMask | (flags.edge.get(edge.id)||0n) | (flags.node.get(edge.to)||0n);
+      if(inside){
+        transitions.add(edge.id);
+        enqueue(edge.to,mask,i,edge.id,state.branch,true);
+        if(state.inside||!ancestors.has(edge.to))continue;
+      }
       enqueue(edge.to,mask,i,edge.id,alternatives&&outgoing.length>1?'edge/'+edge.id:state.branch);
     }
   }
+  if(intoChapter)return {nodes:new Set(reached.keys()),edges:transitions,limited,pathTo:id=>reached.has(id)?pathAt(reached.get(id)):null};
   return {paths,limited};
 }
 

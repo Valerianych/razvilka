@@ -64,7 +64,12 @@ function beginReading(entry,preview=null) {
 function previewScene(id) {
   const p=project(), index=storyIndex(p);
   if(!index.nodes.has(id))return;
-  const marked=overview.loreId?null:validStoryPath(p,index,overview.path);
+  const chapterBranch=ui.page==='map'?overview.entryFocus:null;
+  if(chapterBranch){
+    const path=chapterBranch.pathTo(id);
+    if(path){beginReading(path,{id,source:'origin'});return;}
+  }
+  const marked=overview.loreId||chapterBranch?null:validStoryPath(p,index,overview.path);
   const at=marked?.findLastIndex(step=>step.node===id)??-1;
   if(at>=0){beginReading(marked.slice(0,at+1),{id,source:'map'});return;}
   if(marked?.length) {
@@ -72,7 +77,7 @@ function previewScene(id) {
     if(extended.path){beginReading(extended.path,{id,source:'map'});return;}
   }
   const result=findStoryPath(p,index,id);
-  if(result.path){beginReading(result.path,{id,source:marked?'other':'found'});return;}
+  if(result.path){beginReading(result.path,{id,source:marked||chapterBranch?'other':'found'});return;}
   const message=result.limited?'Автопоиск достиг предела сочетаний. Можно выбрать путь на карте или начать без прошлых решений.':'Сейчас условия закрывают путь к этой сцене. Можно посмотреть её без прошлых решений.';
   modal('Проверить отсюда',`<div class="modal-body"><h3 class="preview-target">${esc(index.nodes.get(id).title)}</h3><p class="context-copy">${message}</p></div><div class="form-footer"><button class="btn subtle" data-action="preview-map">${icon('map',15)}На карту</button><button class="btn primary" data-action="preview-isolated" data-id="${idAttr(id)}">${icon('play',15)}Проверить отдельно</button></div>`);
 }
@@ -87,7 +92,7 @@ function historyTitle(path,index) {
 }
 function previewHeader(session,index) {
   const {id,source}=session.preview;
-  const location=source==='map'?'Выбранная на карте ветка':source==='other'?'Другой доступный путь':source==='isolated'?'Проверка без прошлых решений':'Путь к сцене';
+  const location=source==='map'?'Выбранная на карте ветка':source==='origin'?'Выбранное начало главы':source==='other'?'Другой доступный путь':source==='isolated'?'Проверка без прошлых решений':'Путь к сцене';
   return `<details class="preview-history"><summary>${icon('branch',16)}<span><small>${location} · ${esc(index.nodes.get(id).title)}</small><strong>${esc(historyTitle(session.entry,index))}</strong></span><span class="switch-history">Сменить путь ${icon('chevron-down',13)}</span></summary><div class="preview-paths"></div></details>`;
 }
 function showPreviewHistories() {
@@ -133,9 +138,10 @@ function renderReading() {
     const dest=nodeById(e.to);
     return `<button data-action="read-next" data-id="${idAttr(e.id)}"><span>${esc(e.label||dest.title)}${n.chapter!==dest.chapter?'<small>'+esc(chapterName(dest.chapter))+'</small>':''}</span>${icon('arrow',16)}</button>`;
   }).join('');
-  const body=`<div class="reader-image ${n.art==='radio'?'receiver':project().artwork?'forest':'abstract'}"><span>${typeTag(n.type)}</span></div>
+  const origin=readerOrigin(playSession.path,n.chapter);
+  const body=`<div class="reader-image ${n.art==='radio'?'receiver':project().artwork?'forest':'abstract'}"><span>${typeTag(n.type,chapterTypeName(n,outgoing))}</span></div>
     ${playSession.preview?previewHeader(playSession,storyIndex(project())):''}
-    <div class="reader-body"><div class="reader-location">${esc(chapterName(n.chapter))} <span> / </span> #${pad(n.no)}</div><h3 tabindex="-1">${esc(n.title)}</h3>${n.description?'<p class="reader-description">'+esc(n.description)+'</p>':''}
+    <div class="reader-body"><div class="reader-location">${esc(chapterName(n.chapter))} <span> / </span> #${pad(n.no)}</div>${origin?`<p class="reader-origin">${icon(origin.type==='ending'?'ending':'branch',14)}${esc(afterOrigin(origin))}</p>`:''}<h3 tabindex="-1">${esc(n.title)}</h3>${n.description?'<p class="reader-description">'+esc(n.description)+'</p>':''}
     ${n.lines.length?'<div class="reader-lines">'+n.lines.map(l=>`<div><b>${esc(l.speaker||'Рассказчик')}</b><p>${esc(l.text)}</p></div>`).join('')+'</div>':''}
     <div class="reader-choices">${choices||'<div class="reader-end">'+icon(unfinished?'edit':'ending',16)+end+'</div>'}</div>${explanation}</div>
     <div class="reader-controls"><button class="quiet-button" data-action="read-back" ${playSession.path.length<=playSession.entry.length?'disabled':''}>${icon('arrow-left',15)}Назад</button><button class="quiet-button" data-action="read-restart">${icon('reset',14)}${playSession.preview?'К началу проверки':'Сначала'}</button><button class="quiet-button" data-action="read-route">${icon('eye',15)}Показать ветку</button><button class="quiet-button" data-action="jump" data-id="${idAttr(n.id)}">${icon('map',14)}К узлу</button></div>`;

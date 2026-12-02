@@ -129,7 +129,7 @@ function renameOnCard(n) {
   function saveTitle(value) {
     if(nodeById(n.id)!==n||n.title===value)return;
     if(!recorded){remember();recorded=true;}
-    n.title=value;persist();
+    n.title=value;persist();refreshEntryNames(n);
     const field=document.querySelector('#inspector [data-edit="title"]');
     if(field?.dataset.id===n.id)field.value=value;
   }

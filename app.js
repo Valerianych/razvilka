@@ -39,7 +39,8 @@ function renderAll(fit=false) {
   const p=project();
   if(overview.projectId!==p.id)resetOverview();
   const allChapters=ui.page==='timeline', diagram=allChapters||ui.page==='map';
-  const story=allChapters||overview.path?storyIndex(p):null;
+  const story=diagram||overview.path?storyIndex(p):null;
+  overview.starts=diagram?chapterStarts(p,story):null;
   if(overview.path)overview.path=validStoryPath(p,story,overview.path);
   overview.occurrences=loreOccurrences(p);
   if(!overview.occurrences.byLore.has(overview.loreId)){overview.loreId=null;overview.loreScene=null;}
@@ -47,11 +48,15 @@ function renderAll(fit=false) {
   overview.memory=overview.path&&!overview.loreId?readingMemory(p,overview.path):null;
   if(diagram)lastDiagram=ui.page;
   if (!chapterById(ui.chapter)) ui.chapter=p.chapters[0].id;
+  const entries=overview.starts?.chapters.get(ui.chapter), origin=overview.originByChapter.get(ui.chapter);
+  if(entries&&!entries.origins.has(origin))overview.originByChapter.delete(ui.chapter);
+  overview.entryFocus=ui.page==='map'&&entries.origins.has(origin)?branchFrom(entries,origin):null;
   if (!nodeById(ui.selected) || nodeById(ui.selected).chapter!==ui.chapter) ui.selected=chapterById(ui.chapter).start || chapterNodes()[0]?.id || null;
   const navPage=diagram?'map':ui.page;
   document.title=(allChapters?'Все главы':views[navPage][0])+' · '+p.title+' — Развилка';
   byId('main-nav').innerHTML=Object.entries(views).map(([key,[title,glyph]])=>`<button data-action="page" data-page="${key}" class="nav-item ${key===navPage?'active':''}" ${key===navPage?'aria-current="page"':''}>${icon(glyph,17)}<span>${title}</span></button>`).join('');
   byId('project-title').textContent=p.title;
+  byId('project-title').parentElement.setAttribute('aria-label','Переименовать проект «'+p.title+'»');
   byId('start-own').hidden=!(p.id==='quiet-air'&&studio.projects.length===1);
   byId('project-cover').classList.toggle('plain',!p.artwork);
   byId('project-meta').innerHTML=`<span>${icon('book',15)}Визуальная новелла</span>${p.genre?'<i></i><span>'+esc(p.genre)+'</span>':''}`;
@@ -65,6 +70,7 @@ function renderAll(fit=false) {
   const actions=allChapters?`<button class="timeline-lore-toggle" data-action="timeline-lore" aria-pressed="${overview.showLore}" aria-label="Показывать лор глав" title="Показывать лор глав">${icon('book',16)}<span>Лор</span></button><button data-action="trace-toggle" class="btn route-toggle ${overview.memory?'enabled':''}" aria-label="${focusLabel}" title="${focusLabel}" aria-pressed="${!!overview.memory}" ${p.nodes.length?'':'disabled'}>${icon('eye',17)}<span class="route-label">${focusLabel}</span><span class="route-label-compact">${compactFocus}</span></button>`:`<div class="history-actions">${iconButton('undo','undo','Отменить (Ctrl+Z)')}${iconButton('redo','redo','Повторить (Ctrl+Shift+Z)')}</div><span class="tool-divider"></span><button class="btn primary add-button" data-action="${mainAction[0]}">${icon('plus',17)}${mainAction[1]}</button>`;
   byId('workbar').classList.toggle('diagram-bar',diagram);
   byId('workbar').innerHTML=`<div class="view-context"><h2>${views[navPage][0]}</h2>${scope}</div><div class="work-actions">${actions}</div>`;
+  renderChapterStrip();
   if (allChapters) { mapResize?.disconnect(); renderTimeline(story); }
   else if (ui.page==='map') { renderMap(); if (fit) fitGraph(true); }
   else { mapResize?.disconnect(); renderCollection(); }
@@ -101,10 +107,11 @@ function renderInspector() {
     return `<div class="transition-row"><button class="jump-node" data-action="jump" data-id="${idAttr(target.id)}"><i style="background:${NODE_TYPES[target.type].color}"></i><span>${esc(e.label || target.title)}${target.chapter!==n.chapter?'<small>'+esc(chapterName(target.chapter))+'</small>':''}${e.rules?.length?'<small>'+esc(countWords(e.rules.length,['условие','условия','условий']))+'</small>':''}</span>${icon('chevron-right',12)}</button>${iconButton('edit-edge','edit','Изменить переход',`data-id="${idAttr(e.id)}"`)}</div>`;
   }).join('');
   panel.innerHTML=`<div class="inspector-head"><span>${icon('panel',16)}Детали узла</span>${iconButton('hide-inspector','x','Закрыть детали узла')}</div>
-    <div class="inspector-scroll"><div class="inspector-id"><button class="type-edit" data-action="node-type" title="Изменить тип узла">${typeTag(n.type)}${icon('chevron-down',12)}</button><span class="inspector-ident"><span class="inspector-no">УЗЕЛ #${pad(n.no)}</span>${iconButton('toggle-important','spark',n.important?'Снять отметку «Ключевой момент»':'Отметить ключевой момент',`aria-pressed="${!!n.important}"`)}</span></div>
+    <div class="inspector-scroll"><div class="inspector-id"><button class="type-edit" data-action="node-type" title="Изменить тип узла">${typeTag(n.type,chapterTypeName(n,outgoing))}${icon('chevron-down',12)}</button><span class="inspector-ident"><span class="inspector-no">УЗЕЛ #${pad(n.no)}</span>${iconButton('toggle-important','spark',n.important?'Снять отметку «Ключевой момент»':'Отметить ключевой момент',`aria-pressed="${!!n.important}"`)}</span></div>
     <label class="field"><span>Название</span><input data-edit="title" data-id="${idAttr(n.id)}" value="${esc(n.title)}" maxlength="240" placeholder="Название узла"></label>
     <button class="inspect-preview" data-action="preview-scene" data-id="${idAttr(n.id)}">${icon('play',14)}Проверить отсюда</button>
-    ${n.type!=='ending'?`<button class="writer-from-scene" data-action="${n.type==='choice'?'edit-choice':'new-choice'}" data-id="${idAttr(n.id)}">${icon('branch',15)}${n.type==='choice'?'Редактировать варианты':'Добавить выбор после сцены'}</button>`:''}
+    ${sceneOrigins(n)}
+    ${n.type==='ending'?`<button class="writer-from-scene" data-action="continue-ending" data-id="${idAttr(n.id)}" aria-haspopup="true">${icon('layers',15)}Продолжить в другой главе</button>`:`<button class="writer-from-scene" data-action="${n.type==='choice'?'edit-choice':'new-choice'}" data-id="${idAttr(n.id)}">${icon('branch',15)}${n.type==='choice'?'Редактировать варианты':'Добавить выбор после сцены'}</button>`}
     <label class="field"><span>Описание</span><textarea data-edit="description" data-id="${idAttr(n.id)}" rows="4" placeholder="Что происходит в этой точке истории?">${esc(n.description)}</textarea></label>
     <section class="inspector-section"><div class="section-line"><h3>${icon('book',15)}Связанный лор</h3>${iconButton('attach-lore','plus','Привязать запись лора')}</div>
     <div class="chips">${related.length?related.map(l=>`<button class="plain-chip" data-action="edit-lore" data-id="${idAttr(l.id)}">${loreChip(l)}</button>`).join(''):'<button class="text-action" data-action="attach-lore">Привязать запись</button>'}</div></section>
@@ -147,7 +154,7 @@ function rememberPlace() {
   const pane=mapPane(), w=pane?.clientWidth||lastPaneSize?.w, h=pane?.clientHeight||lastPaneSize?.h;
   const map=w&&h?{x:(w/2-camera.x)/camera.scale,y:(h/2-camera.y)/camera.scale,scale:camera.scale}:null;
   const place={diagram:lastDiagram,chapter:ui.chapter,selected:ui.selected,map,inspector:ui.inspector,
-    left:overview.left,top:overview.top,zoom:overview.zoom,lore:overview.showLore,path:overview.path,loreId:overview.loreId,loreScene:overview.loreScene};
+    left:overview.left,top:overview.top,zoom:overview.zoom,lore:overview.showLore,path:overview.path,loreId:overview.loreId,loreScene:overview.loreScene,origin:overview.originByChapter.get(ui.chapter)};
   try {sessionStorage.setItem(placeKey(),JSON.stringify(place));} catch { /* The editor also works without tab storage. */ }
 }
 function resumePlace() {
@@ -163,6 +170,7 @@ function resumePlace() {
   if(Number.isFinite(place.left))overview.left=place.left;
   if(Number.isFinite(place.top))overview.top=place.top;
   if(typeof place.lore==='boolean')overview.showLore=place.lore;
+  if(typeof place.origin==='string')overview.originByChapter.set(ui.chapter,place.origin);
   if(project().lore.some(l=>l.id===place.loreId)){overview.loreId=place.loreId;overview.loreScene=place.loreScene;}
   if(Array.isArray(place.path)&&place.path.every(s=>typeof s?.node==='string'&&(s.via===null||typeof s.via==='string')))overview.path=place.path;
   const m=place.map, restore=ui.page==='map'&&m&&Number.isFinite(m.x)&&Number.isFinite(m.y)&&m.scale>=.17&&m.scale<=2.3;
@@ -184,14 +192,16 @@ function openExampleRoutes() {
 function showProjects() {
   modal('Мои проекты',`<div class="modal-body project-list">${studio.projects.map(p=>`<button class="project-option" data-action="activate-project" data-id="${idAttr(p.id)}"><span class="project-thumb ${p.artwork?'has-art':''}">${p.artwork?'':icon('book',22)}</span><span><strong>${esc(p.title)}</strong><small>${countWords(p.chapters.length,['глава','главы','глав'])} · ${nodeCount(p.nodes.length)}</small></span>${p.id===studio.active?icon('check',18):icon('chevron-right',15)}</button>`).join('')}<button class="text-action" data-action="example-routes">${icon('branch',15)}Пример с последствиями</button></div><div class="form-footer"><button class="btn subtle" data-action="import">${icon('upload',15)}Из файла</button><button class="btn primary" data-action="new-project">${icon('plus',16)}Новый проект</button></div>`);
 }
-function openProjectForm(isNew) {
+function openProjectForm(isNew,rename=false) {
   const p=isNew?{title:'',genre:''}:project();
-  modal(isNew?'Новый проект':'Параметры проекта',`<form id="project-form"><div class="modal-body"><label class="field"><span>Название новеллы</span><input data-first name="title" required maxlength="160" placeholder="Название вашей истории" value="${esc(p.title)}"></label><label class="field"><span>Жанр</span><input name="genre" maxlength="100" placeholder="Например, городское фэнтези" value="${esc(p.genre)}"></label></div>${formFooter(isNew?'Создать проект':'Сохранить')}</form>`);
+  const genre=rename?'':`<label class="field"><span>Жанр</span><input name="genre" maxlength="100" placeholder="Например, городское фэнтези" value="${esc(p.genre)}"></label>`;
+  modal(isNew?'Новый проект':rename?'Переименовать проект':'Параметры проекта',`<form id="project-form"><div class="modal-body"><label class="field"><span>Название новеллы</span><input data-first name="title" required maxlength="160" placeholder="Название вашей истории" value="${esc(p.title)}"></label>${genre}</div>${formFooter(isNew?'Создать проект':'Сохранить')}</form>`);
+  if(rename)dialog.querySelector('[name="title"]').select();
   modalContext={isNew};
 }
-function nodeOptions(selected='',includeNone=false) {
+function nodeOptions(selected='',includeNone=false,accept=()=>true) {
   return (includeNone?'<option value="">Самостоятельный узел</option>':'')+project().chapters.map((c,i)=>{
-    const nodes=project().nodes.filter(n=>n.chapter===c.id);
+    const nodes=project().nodes.filter(n=>n.chapter===c.id&&accept(n));
     return !nodes.length?'':`<optgroup label="Глава ${i+1} · ${esc(c.title)}">${nodes.map(n=>`<option value="${idAttr(n.id)}" ${n.id===selected?'selected':''}>#${pad(n.no)} · ${esc(n.title)}</option>`).join('')}</optgroup>`;
   }).join('');
 }
@@ -201,8 +211,12 @@ function openNodeForm(source=ui.selected,point=null,initialType='scene') {
   modalContext={point};
 }
 function openChapterForm(isNew,source='') {
-  const entry=isNew&&project().nodes.length?`<label class="field"><span>Продолжить после узла</span><select name="source"><option value="">Начать отдельную главу</option>${nodeOptions(source)}</select></label><label class="field" id="chapter-entry" ${source?'':'hidden'}><span>Первая сцена новой главы</span><input name="entryTitle" maxlength="240" placeholder="По названию главы"></label>`:'';
-  modal(isNew?'Новая глава':'Название главы',`<form id="chapter-form"><div class="modal-body"><label class="field"><span>Название</span><input name="title" data-first required maxlength="160" value="${isNew?'':esc(chapterById(ui.chapter).title)}" placeholder="Название главы"></label>${entry}</div>${formFooter(isNew?'Создать главу':'Сохранить')}</form>`);
+  const endings=isNew?entryFields(null,source):'';
+  const regular=source&&nodeById(source)?.type!=='ending';
+  const options=nodeOptions(source,false,n=>!endings||n.type!=='ending');
+  let entry=isNew&&options?`<label class="field"><span>Продолжить после узла</span><select name="source"><option value="">${endings?'Выбрать сцену':'Начать отдельную главу'}</option>${options}</select></label><label class="field" id="chapter-entry" ${regular?'':'hidden'}><span>Первая сцена новой главы</span><input name="entryTitle" maxlength="240" placeholder="По названию главы"></label>`:'';
+  if(endings&&entry)entry=`<details class="other-start" ${regular?'open':''}><summary>Продолжить после другой сцены</summary>${entry}</details>`;
+  modal(isNew?'Новая глава':'Название главы',`<form id="chapter-form"><div class="modal-body"><label class="field"><span>Название</span><input name="title" data-first required maxlength="160" value="${isNew?'':esc(chapterById(ui.chapter).title)}" placeholder="Название главы"></label>${endings?'<h3 class="starts-title">Какие финалы продолжить?</h3>'+endings:''}${entry}</div>${formFooter(isNew?'Создать главу':'Сохранить')}</form>`,endings?'starts-modal':'');
   modalContext={isNew};
 }
 function openEdgeForm(source=ui.selected,target='',edge=null) {
@@ -322,6 +336,10 @@ function handleAction(action,button,e) {
     case 'projects': showProjects();break;
     case 'new-project': openProjectForm(true);break;
     case 'project-settings': openProjectForm(false);break;
+    case 'rename-project': openProjectForm(false,true);break;
+    case 'manage-origins': openChapterStarts(button.dataset.chapter,button.dataset.source);break;
+    case 'focus-origin': focusChapterOrigin(button.dataset.chapter,id);break;
+    case 'all-origins': overview.originByChapter.delete(ui.chapter);renderAll();byId('chapter-starts').querySelector('.all-origins')?.focus();break;
     case 'activate-project': activateProject(id);break;
     case 'export': downloadProject();break;
     case 'import': byId('import-file').click();break;
@@ -340,6 +358,12 @@ function handleAction(action,button,e) {
     case 'chapter': setChapter(id);break;
     case 'add-chapter': openChapterForm(true);break;
     case 'continue-chapter': openChapterForm(true,id);break;
+    case 'continue-ending': {
+      const chapters=project().chapters, later=chapters.slice(chapters.findIndex(c=>c.id===nodeById(id).chapter)+1);
+      if(!later.length){openChapterForm(true,id);break;}
+      const items=later.map(c=>menuItem('manage-origins','layers',chapterName(c.id),`data-chapter="${idAttr(c.id)}" data-source="${idAttr(id)}"`));
+      showMenu(button,items.join('')+'<hr>'+menuItem('continue-chapter','plus','Создать главу',`data-id="${idAttr(id)}"`));break;
+    }
     case 'rename-chapter': openChapterForm(false);break;
     case 'add-node': openAddPalette(button);break;
     case 'detailed-node': openNodeForm(null,pendingInsert?.spot);break;
@@ -400,7 +424,7 @@ function handleAction(action,button,e) {
 document.addEventListener('click',e=>{
   const button=e.target.closest('[data-action]'); if(!button||button.disabled)return;
   const action=button.dataset.action;
-  if (!['file-menu','chapters','node-type','node-options','other-chapters','open-palette'].includes(action)) dismissMenu();
+  if (!['file-menu','chapters','node-type','node-options','other-chapters','open-palette','continue-ending'].includes(action)) dismissMenu();
   handleAction(action,button,e);
 });
 document.addEventListener('pointerdown',e=>{
@@ -416,6 +440,7 @@ document.addEventListener('change',e=>{
   }
   if(e.target.id==='timeline-chapter')scrollToTimelineChapter(e.target.value);
   if(e.target.id==='appearance-scene')selectAppearance(e.target.value);
+  if(e.target.matches('.entry-target'))e.target.closest('.entry-row').querySelector('.entry-name').hidden=e.target.value!=='new';
   if(e.target.matches('.rule-test')) {
     const kind=e.target.value.split('-')[0], ref=e.target.closest('.rule-row').querySelector('.rule-ref');
     const previous=ref.value;
@@ -438,6 +463,7 @@ document.addEventListener('input',e=>{
   const n=nodeById(el.dataset.id);if(!n)return;
   if(!fieldSnapshot||fieldSnapshot.el!==el||!fieldSnapshot.saved){remember();fieldSnapshot={el,saved:true};}
   n[el.dataset.edit]=el.value;persist();
+  if(el.dataset.edit==='title')refreshEntryNames(n);
   const card=boxFor(n);
   if(card){card.querySelector('h3').textContent=n.title||'Без названия';card.setAttribute('aria-label',NODE_TYPES[n.type].name+' '+n.title);const summary=card.querySelector('.node-summary');if(summary)summary.textContent=n.description;}
 });
@@ -451,19 +477,36 @@ dialog.addEventListener('submit',e=>{
     case 'choice-form': saveWrittenChoice(form,ctx);break;
     case 'project-form': {
       if(ctx.isNew){const p=blankProject(value('title'),value('genre'));studio.projects.push(p);activateProject(p.id);toast('Новый проект создан');}
-      else{changeProject(p=>{p.title=value('title');p.genre=value('genre');});closeModal();renderAll();}break;
+      else{
+        const title=value('title'),genre=data.has('genre')?value('genre'):project().genre;
+        if(title!==project().title||genre!==project().genre)changeProject(p=>{p.title=title;p.genre=genre;});
+        closeModal();renderAll();
+      }break;
     }
     case 'chapter-form': {
       const c=ctx.isNew?{id:uid(),title:value('title'),start:null}:chapterById(ui.chapter);
+      const changes=entryChanges(form);
       changeProject(p=>{
         if(!ctx.isNew){c.title=value('title');return;}
         p.chapters.push(c);
+        applyEntryChanges(p,c,changes);
         const source=value('source');
         if(source){
-          const entry=makeNode(p,c.id,'scene',value('entryTitle')||c.title,{x:0,y:0});
-          p.nodes.push(entry); c.start=entry.id; p.edges.push(makeEdge(source,entry.id));
+          const entry=createEntryScene(p,c,value('entryTitle')||c.title);
+          p.edges.push(makeEdge(source,entry.id));
         }
       });closeModal();setChapter(c.id);break;
+    }
+    case 'starts-form': {
+      const changes=entryChanges(form), chapter=chapterById(ctx.chapter);
+      if(changes.length&&chapter)changeProject(p=>applyEntryChanges(p,chapter,changes));
+      closeModal();
+      if(ctx.source&&chapter&&ui.chapter!==chapter.id)setChapter(chapter.id);
+      else renderAll(changes.some(item=>item.value==='new'));
+      const focus=ctx.source||(changes.length===1&&changes[0].value?changes[0].source:null);
+      if(focus&&chapter)focusChapterOrigin(chapter.id,focus);
+      if(changes.length)toast('Начала главы сохранены');
+      break;
     }
     case 'node-form': {
       const p=project(),source=nodeById(value('source')), at=freeSpot(source?.chapter===ui.chapter?source:null,ctx.point);

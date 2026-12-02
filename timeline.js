@@ -4,7 +4,7 @@ let overview = {};
 let lastDiagram = ui.page;
 
 function resetOverview() {
-  overview = {projectId:project().id,path:null,loreId:null,loreScene:null,zoom:null,left:0,top:0,showLore:true,layout:null};
+  overview = {projectId:project().id,path:null,loreId:null,loreScene:null,originByChapter:new Map(),zoom:null,left:0,top:0,showLore:true,layout:null};
 }
 
 function chapterColumns(nodes,chapter,index) {
@@ -77,9 +77,12 @@ function timelineWire(a,b,ordinal,portOffset,graphTop) {
 function timelineBand(band) {
   const {chapter,i,x,width,color,lore}=band;
   const chip=l=>`<button class="band-chip kind-${l.kind}${l.id===overview.loreId?' focused-chip':''}" data-action="edit-lore" data-id="${idAttr(l.id)}" title="${esc(LORE_KINDS[l.kind].name+' · '+l.title)}">${icon(LORE_KINDS[l.kind].icon,12)}<span>${esc(l.title)}</span></button>`;
+  const origins=overview.starts.chapters.get(chapter.id).origins;
+  const beginnings=[...origins.values()].map(({source})=>`<button class="band-origin" data-action="focus-origin" data-id="${idAttr(source.id)}" data-chapter="${idAttr(chapter.id)}" style="--origin-color:${chapterOriginColor(source)}">${icon(source.type==='ending'?'ending':'branch',13)}${esc(afterOrigin(source))}</button>`).join('');
+  const shelf=(beginnings?`<div class="band-origins" aria-label="Начала главы ${i+1}">${beginnings}</div>`:'')+(overview.showLore&&lore.length?`<div class="band-lore" aria-label="Лор главы ${i+1}">${lore.map(chip).join('')}</div>`:'');
   return `<section class="timeline-band" data-band="${idAttr(chapter.id)}" aria-label="${esc(chapterName(chapter.id))}" style="left:${x}px;width:${width}px;--band-color:${color}">
     <header class="band-head"><span class="band-number">Глава ${pad(i+1)}</span><div><h3 title="${esc(chapter.title)}">${esc(chapter.title)}</h3><button class="band-open" data-action="chapter" data-id="${idAttr(chapter.id)}" aria-label="Редактировать главу ${i+1}" title="Открыть карту главы">${icon('edit',13)}Редактировать</button></div></header>
-    ${overview.showLore && lore.length?`<div class="band-lore" aria-label="Лор главы ${i+1}">${lore.map(chip).join('')}</div>`:''}
+    ${shelf?`<div class="band-shelf">${shelf}</div>`:''}
     ${band.nodes.length?'':`<button class="empty-band" data-action="timeline-first" data-id="${idAttr(chapter.id)}">${icon('plus',15)}Добавить первую сцену</button>`}
   </section>`;
 }
@@ -91,7 +94,7 @@ function timelineCard(n,point,index,memory,tip) {
   const choice=n.type==='choice';
   const unfinished=needsContinuation(n,index.outgoing.get(n.id).length);
   return `<article class="timeline-card${choice?' with-variants':''}${memory?(onPath?' on-path':' off-path'):''}${tip===n.id?' path-tip':''}${loreCardClass(n.id)}${n.id===overview.loreScene?' current-appearance':''}${unfinished?' unfinished-scene':''}" data-scene="${idAttr(n.id)}" style="left:${point.x}px;top:${point.y}px;${typedStyle(n)}">
-    <button class="timeline-scene" data-action="jump" data-id="${idAttr(n.id)}" title="${esc('Открыть сцену «'+n.title+'» в главе')}">${choice?'':typeTag(n.type)}<strong>${esc(n.title)}</strong>${caption}</button>
+    <button class="timeline-scene" data-action="jump" data-id="${idAttr(n.id)}" title="${esc('Открыть сцену «'+n.title+'» в главе')}">${choice?'':typeTag(n.type,chapterTypeName(n,index.outgoing.get(n.id)))}<strong>${esc(n.title)}</strong>${caption}</button>
     ${choice?`<button class="timeline-variants" data-action="edit-choice" data-id="${idAttr(n.id)}" aria-label="${esc('Редактировать варианты «'+n.title+'»')}">${icon('choice',12)}Варианты · ${index.outgoing.get(n.id).length}${icon('edit',10)}</button>`:''}
     <button class="scene-preview" data-action="preview-scene" data-id="${idAttr(n.id)}" aria-label="${esc('Проверить отсюда · '+n.title)}" title="Проверить отсюда">${icon('play',12)}</button>
     <button class="scene-eye" data-action="trace-to" data-id="${idAttr(n.id)}" aria-label="${esc('Показать путь к сцене «'+n.title+'»')}" title="Показать путь к этой сцене">${icon(onPath?'check':'eye',14)}</button></article>`;
@@ -167,6 +170,7 @@ function selectAppearance(id) {
 }
 
 function showLoreOnMap(id) {
+  overview.originByChapter.clear();
   overview.loreId=id;overview.loreScene=null;ui.page='timeline';
   renderAll();
   revealTimelineScene(overview.loreScene);
@@ -197,8 +201,8 @@ function renderTimeline(index) {
       <div class="timeline-camera">${iconButton('timeline-out','minus','Уменьшить шкалу')}<button data-action="timeline-actual" id="timeline-percent" title="Масштаб 100%"></button>${iconButton('timeline-in','plus','Увеличить шкалу')}${iconButton('timeline-fit','fit','Уместить всю историю')}</div></div>`;
   const pane=byId('timeline-scroll');
   const board=pane.querySelector('.timeline-board');
-  const loreHeight=[...board.querySelectorAll('.band-lore')].reduce((max,row)=>Math.max(max,row.offsetHeight),0);
-  const graphTop=loreHeight?Math.max(TIMELINE_CARD.top,72+loreHeight+20):TIMELINE_CARD.top-34;
+  const shelfHeight=[...board.querySelectorAll('.band-shelf')].reduce((max,row)=>Math.max(max,row.offsetHeight),0);
+  const graphTop=shelfHeight?Math.max(TIMELINE_CARD.top,72+shelfHeight+20):TIMELINE_CARD.top-34;
   const shift=graphTop-layout.graphTop;
   for(const pos of layout.cards.values())pos.y+=shift;
   layout.height+=shift;
@@ -284,6 +288,7 @@ function enableTimelinePan(pane) {
 
 function showTimelinePath(path,reveal=true) {
   if (overview.projectId!==project().id) resetOverview();
+  overview.originByChapter.clear();
   const action=document.activeElement?.dataset.action, id=document.activeElement?.dataset.id;
   overview.loreId=null;overview.loreScene=null;
   overview.path=path;

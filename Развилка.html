@@ -416,7 +416,7 @@ kbd {font:11px var(--mono);color:#dfd8ed;background:#33313b;border:1px solid #49
 .band-head h3 {margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 24px/1.2 "STIX Two Text",Georgia,serif;letter-spacing:-.35px;color:#f3edf4}
 .band-open {display:grid;place-items:center;width:28px;height:26px;flex-shrink:0;background:#ffffff06;border:1px solid #ffffff20;border-radius:5px;color:#c3becb}
 .band-open:hover {color:#fff;background:#ffffff12}
-.band-lore {position:absolute;z-index:1;top:72px;left:24px;right:20px;display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.band-lore {display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .band-chip {display:inline-flex;align-items:center;gap:5px;border:1px solid #ffffff1c;border-radius:5px;background:#23242b;min-width:0;max-width:155px;padding:4px 7px;font-size:11px;color:#d5cfdc;line-height:15px}
 .band-chip .icon {color:var(--kind-color)}
 .band-chip span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -633,6 +633,80 @@ kbd {font:11px var(--mono);color:#dfd8ed;background:#33313b;border:1px solid #49
   .route-label-compact {display:inline}
 }
 
+.project-rename {display:inline-flex;align-items:center;gap:12px;max-width:100%;padding:2px 3px;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;vertical-align:top}
+.project-rename:focus-visible {outline-offset:-2px;border-radius:6px}
+#project-title {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rename-pencil {display:grid;place-items:center;flex:0 0 29px;height:29px;border:1px solid #ffffff47;border-radius:50%;color:#e8e2eb;background:#24232bba}
+.project-rename:hover .rename-pencil,.project-rename:focus-visible .rename-pencil {color:white;border-color:var(--accent);background:#4b405e}
+
+.chapter-starts {display:flex;align-items:center;gap:12px;flex:0 0 auto;min-width:0;position:relative;padding:7px clamp(14px,2.35vw,42px);border-bottom:1px solid #3c3746;background:#221f28}
+.origin-heading,.manage-origins {display:inline-flex;flex-shrink:0;align-items:center;gap:6px;color:#dfd7ed;font-size:13px}
+.origin-heading .icon {color:var(--accent)}
+.origin-scroll {display:flex;align-items:stretch;gap:6px;flex:1;min-width:0;max-height:min(132px,20dvh);padding:2px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.all-origins,.origin-choice,.manage-origins {border:1px solid #48424f;border-radius:7px;background:#28252f}
+.all-origins,.manage-origins {align-self:center;padding:7px 10px;white-space:nowrap;font-size:13px}
+.origin-choice {flex:0 0 auto;display:grid;align-content:center;gap:2px;max-width:min(26rem,65vw);padding:5px 10px;border-inline-start:3px solid var(--origin-color);text-align:left;line-height:1.28;overflow-wrap:anywhere}
+.origin-choice>span {display:flex;align-items:baseline;gap:5px;font-weight:600;font-size:14px}
+.origin-choice .icon,.band-origin .icon {color:var(--origin-color);align-self:center}
+.origin-choice small {color:#c6becf;font-size:12px}
+.origin-choice:hover,.all-origins:hover,.manage-origins:hover {background:#393340}
+.origin-choice[aria-pressed=true] {border-color:var(--origin-color);background:color-mix(in srgb,var(--origin-color) 15%,#28242d)}
+.all-origins[aria-pressed=true] {border-color:#a68cbf;background:#3a3047}
+.origin-scroll :focus-visible {outline-offset:-2px}
+.chapter-starts:has(.origin-status) {flex-wrap:wrap}
+.origin-status {flex-basis:100%;font-size:12px;color:#e8d0a6}
+.map-pane .node-card.origin-on {border-color:var(--origin-color);box-shadow:0 0 0 1px var(--origin-color)}
+.map-pane .node-card.origin-on.selected {outline:2px solid #f3ecff;outline-offset:3px}
+.map-pane .node-card.origin-off:not(:hover):not(:focus-within):not(.selected) {opacity:.44}
+.node-card .origin-label {max-width:100%;padding:2px 6px;border-radius:4px;background:#23212a;color:var(--label-color);font-size:12px;line-height:1.25;overflow-wrap:anywhere}
+.node-card:is(:hover,.selected,:focus-within) .origin-label {bottom:calc(100% + 5px + var(--origin-handle,25px) * var(--handle-inverse,1))}
+.node-card .origin-label svg {fill:none;stroke-width:1.7}
+.scene-origins {display:grid;gap:4px;padding:8px 10px;margin-bottom:12px;border:1px solid #47404f;border-radius:7px;background:#28252e}
+.scene-origins>strong {color:#d5c9df;font-size:12px}
+.scene-origins button {display:flex;align-items:baseline;gap:6px;text-align:left;padding:3px 0;font-size:13px;overflow-wrap:anywhere}
+.scene-origins button .icon {align-self:flex-start;margin-top:1px;color:var(--origin-color)}
+.scene-origins button small {color:#b6adbe;font-size:11.5px;white-space:nowrap}
+.scene-origins button:hover span {text-decoration:underline}
+.reader-origin {display:flex;align-items:center;gap:6px;margin:6px 0 0;font-size:13px;color:#ddc8ee;overflow-wrap:anywhere}
+
+.starts-modal {width:min(560px,calc(100% - 28px))}
+.starts-modal .modal-shell,.starts-modal form {display:flex;flex-direction:column;min-height:0}
+.starts-modal .modal-shell {max-height:calc(100dvh - 40px)}
+.starts-modal .modal-head,.starts-modal .form-footer {flex:none}
+.starts-modal .modal-body {overflow:auto;overscroll-behavior:contain}
+.entry-help {margin:8px 0 14px;color:#d4ced9;font-size:14px;line-height:1.45}
+.starts-title {font-size:15px;margin:18px 0 8px}
+.entry-group {padding:10px 12px;border:1px solid #47414f;border-radius:8px;background:#26242c}
+.entry-group+.entry-group {margin-top:10px}
+.entry-group summary {color:#d5c3e6;font-size:13px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;cursor:pointer}
+.entry-group[open] summary {margin-bottom:5px}
+.entry-row {display:grid;gap:7px;padding:10px 0}
+.entry-row:last-child {padding-bottom:2px}
+.entry-row+.entry-row {border-top:1px solid #403a48}
+.entry-row>label {display:grid;gap:5px;min-width:0}
+.entry-caption {color:#f3eef6;font-size:14px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.entry-caption .icon {margin-right:5px;color:#d4afc4}
+.entry-caption small,.entry-transition {font-size:12px;font-weight:400;color:#b9b1c2}
+.entry-target {width:100%;padding:4px 8px;border:1px solid #575060;border-radius:5px;background:#302d37;color:var(--text);font-size:14px}
+.starts-modal .entry-name {margin:0}.entry-name input {min-width:0;width:100%}
+.other-start {margin-top:14px}.other-start summary {padding:4px 0;cursor:pointer;color:#d3c5df;font-size:13px}
+.other-start[open] summary {margin-bottom:6px}
+.band-shelf {position:absolute;z-index:1;top:72px;left:24px;right:20px;display:grid;gap:6px}
+.band-origins {display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.band-origin {display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 7px;border:1px solid #514756;border-left:3px solid var(--origin-color);border-radius:5px;background:#2c2731;color:#ede4ee;font-size:13px;text-align:left;overflow-wrap:anywhere}
+.band-origin:hover {border-color:var(--origin-color);background:#3a323e}
+@media(max-width:700px) {
+  .project-rename {gap:8px}.rename-pencil {flex-basis:25px;height:25px}
+  .chapter-starts {display:grid;grid-template-columns:1fr auto;gap:3px 8px;padding:5px 10px}
+  .origin-scroll {grid-column:1/-1;grid-row:2}.origin-scroll:empty {display:none}
+  .manage-origins {grid-column:2;grid-row:1;padding:4px 7px}.origin-heading {font-size:12px}
+  .origin-status {grid-column:1/-1}
+  .origin-choice {max-width:78vw}.origin-choice>span {font-size:13px}
+  .starts-modal .modal-shell {max-height:calc(100dvh - 30px)}
+  .entry-target,.entry-name input {font-size:16px}
+}
+@media(max-width:620px) {.node-card {--origin-handle:33px}}
+
 </style>
 </head>
 <body>
@@ -643,10 +717,10 @@ kbd {font:11px var(--mono);color:#dfd8ed;background:#33313b;border:1px solid #49
       <div class="top-tools"><button class="project-search" data-action="find-project" title="Найти в проекте (Ctrl / ⌘ + K)" aria-label="Найти в проекте"><span data-icon="search"></span><span>Найти</span></button><span id="save-state" title="Проект сохраняется в этом браузере"></span><span class="tool-divider"></span><button id="file-menu" class="file-button" data-action="file-menu" aria-label="Файл и настройки проекта" aria-haspopup="true"></button></div>
     </header>
     <section id="project-cover" class="project-cover" aria-label="Текущий проект">
-      <div class="cover-inner"><div class="project-links"><button class="projects-link" data-action="projects"><span data-icon="folder"></span>Мои проекты<span data-icon="chevron-right"></span></button><button class="start-own" data-action="new-project" id="start-own" hidden><span data-icon="plus"></span>Новая история</button></div><h1 id="project-title"></h1><div id="project-meta" class="project-meta"></div></div>
+      <div class="cover-inner"><div class="project-links"><button class="projects-link" data-action="projects"><span data-icon="folder"></span>Мои проекты<span data-icon="chevron-right"></span></button><button class="start-own" data-action="new-project" id="start-own" hidden><span data-icon="plus"></span>Новая история</button></div><h1><button class="project-rename" data-action="rename-project" title="Переименовать проект"><span id="project-title"></span><span class="rename-pencil" data-icon="edit"></span></button></h1><div id="project-meta" class="project-meta"></div></div>
       <button class="read-button" data-action="play"><span data-icon="play"></span><span>Пройти историю</span></button>
     </section>
-    <main class="workbench"><div class="workbar" id="workbar"></div><div id="workspace" class="workspace"></div></main>
+    <main class="workbench"><div class="workbar" id="workbar"></div><section id="chapter-starts" class="chapter-starts" aria-label="Начала главы" hidden></section><div id="workspace" class="workspace"></div></main>
     <footer id="statusbar" class="statusbar"></footer>
   </div>
   <div id="menu" class="popover" hidden></div>
@@ -970,9 +1044,9 @@ let edgeLabelBoxes = [], edgeLabelScale=1;
 function iconButton(action, glyph, label, extra = '') {
   return `<button type="button" class="icon-button" data-action="${action}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" ${extra}>${icon(glyph,17)}</button>`;
 }
-function typeTag(type) {
+function typeTag(type,caption=NODE_TYPES[type].name) {
   const info = NODE_TYPES[type];
-  return `<span class="type-tag" style="--node-color:${info.color}">${icon(info.icon,13)}${info.name}</span>`;
+  return `<span class="type-tag" style="--node-color:${info.color}">${icon(info.icon,13)}${caption}</span>`;
 }
 function graphBounds(nodes = chapterNodes()) {
   if (!nodes.length) return { x:0, y:0, w:500, h:320 };
@@ -1040,14 +1114,17 @@ function cardMarkup(n) {
   const chapterBadge=exits.length===1?'Глава '+(project().chapters.findIndex(c=>c.id===exits[0].chapter)+1):'В другие главы';
   const footer = n.type === 'choice' ? `<button class="card-variants" data-action="edit-choice" data-id="${idAttr(n.id)}" title="Написать или изменить варианты выбора">${icon('branch',13)}Варианты${outputs?' · '+outputs:''}${icon('edit',11)}</button>`
     : n.type === 'dialogue' && n.lines.length ? icon('bubbles',13) + lineCount(n.lines.length)
-    : n.type === 'ending' ? icon('ending',13) + 'Конец ветки' : '';
-  const start = chapterById(ui.chapter)?.start === n.id;
-  const route=overview.memory?(overview.memory.visited.has(n.id)?' chapter-on-path':' chapter-off-path'):loreCardClass(n.id);
+    : n.type === 'ending' ? icon('ending',13) + (outputs?'Есть продолжение':'Конец ветки') : '';
+  const origins=overview.starts.chapters.get(n.chapter).arrivals.get(n.id);
+  const firstOrigin=origins&&nodeById(origins.values().next().value);
+  const start=origins?.size>1?'Общее начало · '+countWords(origins.size,['ветка','ветки','веток']):firstOrigin?afterOrigin(firstOrigin):chapterById(ui.chapter)?.start===n.id?'Начало':'';
+  const branch=overview.entryFocus;
+  const route=branch?(branch.nodes.has(n.id)?' origin-on':branch.limited?'':' origin-off'):overview.memory?(overview.memory.visited.has(n.id)?' chapter-on-path':' chapter-off-path'):loreCardClass(n.id);
   const next=(n.type==='scene'||n.type==='dialogue')?`<div class="scene-next-actions"><button data-action="next-scene" data-id="${idAttr(n.id)}" aria-label="Добавить следующую сцену">${icon('plus',12)}Сцена</button><button data-action="new-choice" data-id="${idAttr(n.id)}" aria-label="Добавить выбор после сцены">${icon('branch',12)}Выбор</button></div>`:'';
   return `<article id="card-${idAttr(n.id)}" class="node-card node-${n.type}${selected ? ' selected' : ''}${n.art ? ' illustrated' : ''}${topPorts.has(n.id)?' top-port':''}${route}" style="left:${pos.x}px;top:${pos.y}px;width:${b.w}px;height:${b.h}px;${typedStyle(n)}" data-node="${idAttr(n.id)}" role="button" tabindex="0" aria-label="${escapeHtml(NODE_TYPES[n.type].name+' '+n.title)}" aria-pressed="${selected}">
-    ${start ? '<div class="start-label">'+icon('play',10)+'Начало</div>' : ''}
+    ${start?`<div class="start-label${origins?' origin-label':''}" ${origins?'title="'+esc([...origins].map(id=>afterOrigin(nodeById(id))).join(' · '))+'"':''} style="--label-color:${origins?.size===1?chapterOriginColor(firstOrigin):'#d5c7e9'}">${icon(origins?'branch':'play',12)}<span>${esc(start)}</span></div>`:''}
     ${n.art === 'radio' ? '<div class="node-art" role="img" aria-label="Старый приёмник в лесной сторожке"></div>' : ''}
-    <div class="node-content"><div class="node-meta">${typeTag(n.type)}<span class="node-number">${needsContinuation(n,outputs)?'<span class="pending-mark" title="Без продолжения" aria-label="Без продолжения">'+icon('edit',12)+'</span>':''}${n.important?'<span class="important-mark" title="Ключевой момент" aria-label="Ключевой момент">'+icon('spark',12)+'</span>':''}#${pad(n.no)}</span></div>
+    <div class="node-content"><div class="node-meta">${typeTag(n.type,chapterTypeName(n,outgoing))}<span class="node-number">${needsContinuation(n,outputs)?'<span class="pending-mark" title="Без продолжения" aria-label="Без продолжения">'+icon('edit',12)+'</span>':''}${n.important?'<span class="important-mark" title="Ключевой момент" aria-label="Ключевой момент">'+icon('spark',12)+'</span>':''}#${pad(n.no)}</span></div>
     <h3>${escapeHtml(n.title || 'Без названия')}</h3>
     ${footer ? '<div class="node-detail">'+footer+'</div>' : '<p class="node-summary">'+escapeHtml(n.description)+'</p>'}${next}</div>
     ${exits.length?`<button class="chapter-exit" data-action="other-chapters" data-id="${idAttr(n.id)}" title="Перейти к продолжению в другой главе">${icon('layers',11)}${chapterBadge}${icon('arrow',11)}</button>`:''}
@@ -1057,7 +1134,8 @@ function cardMarkup(n) {
 function renderMap() {
   const nodes = chapterNodes();
   prepareNarrowMap(nodes);
-  document.getElementById('workspace').innerHTML = `<section class="map-pane" id="map-pane" aria-label="Интерактивная карта сюжета" tabindex="0">
+  const origin=nodeById(overview.originByChapter.get(ui.chapter));
+  document.getElementById('workspace').innerHTML = `<section class="map-pane" id="map-pane" aria-label="Интерактивная карта сюжета" tabindex="0" style="--origin-color:${origin?chapterOriginColor(origin):'#c7b4ff'}">
     <div id="world" class="world"><svg id="edges" class="edge-layer" aria-hidden="true"></svg><div id="edge-labels"></div><div id="nodes">${nodes.map(cardMarkup).join('')}</div><svg class="edge-layer ghost-layer" aria-hidden="true"><path id="connector-preview"/></svg></div>
     <div class="canvas-tools floating" role="toolbar" aria-label="Инструменты карты">
       ${iconButton('tool','pointer','Выделение (V)','data-tool="pointer"') }
@@ -1069,7 +1147,7 @@ function renderMap() {
     <button id="show-inspector" class="show-inspector floating icon-button" data-action="show-inspector" title="Открыть детали узла" aria-label="Открыть детали узла">${icon('panel',16)}<span>Детали</span></button>
     ${!nodes.length ? '<div class="empty-map"><div class="empty-symbol">'+icon('map',30)+'</div><h3>С чего начнётся глава?</h3><div class="first-actions"><button class="btn primary" data-action="first-scene">'+icon('scene',16)+'Написать сцену</button><button class="btn subtle" data-action="new-choice">'+icon('choice',16)+'Начать с выбора</button></div></div>' : ''}
     <div class="camera-controls floating">${iconButton('zoom-out','minus','Уменьшить масштаб')}<button id="zoom-value" class="zoom-number" data-action="actual-size" title="Масштаб 100%">100%</button>${iconButton('zoom-in','plus','Увеличить масштаб')}<span class="tool-divider"></span>${iconButton('fit','fit','Показать всю карту (F)')}</div>
-    ${overview.memory?`<div class="chapter-route-note floating"><button data-action="all-chapters">${icon('eye',14)}Ветка на шкале</button>${iconButton('clear-chapter-route','x','Снять выделение ветки')}</div>`:overview.loreId?`<div class="chapter-route-note floating"><button data-action="all-chapters">${icon('book',14)}${esc(project().lore.find(l=>l.id===overview.loreId).title)}</button>${iconButton('clear-lore-focus','x','Снять подсветку лора')}</div>`:''}
+    ${overview.entryFocus?'':overview.memory?`<div class="chapter-route-note floating"><button data-action="all-chapters">${icon('eye',14)}Ветка на шкале</button>${iconButton('clear-chapter-route','x','Снять выделение ветки')}</div>`:overview.loreId?`<div class="chapter-route-note floating"><button data-action="all-chapters">${icon('book',14)}${esc(project().lore.find(l=>l.id===overview.loreId).title)}</button>${iconButton('clear-lore-focus','x','Снять подсветку лора')}</div>`:''}
     ${nodes.length ? '<button id="minimap" class="minimap" data-action="minimap" title="Перейти в эту область карты" aria-label="Мини-карта. Перейти в эту область"><svg id="mini-svg" aria-hidden="true"></svg></button>' : ''}
     </section><aside id="inspector" class="inspector" aria-label="Детали узла"></aside>`;
   drawEdges(); renderInspector(); syncMapTools(); applyCamera();
@@ -1176,13 +1254,15 @@ function drawEdges() {
   // Connection handles have a fixed screen size as the map zooms.
   const grip=25/camera.scale+2;
   const markers=Object.entries(NODE_TYPES).map(([type,t])=>`<marker id="tip-${type}" viewBox="0 0 8 8" refX="7.6" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 L2 4Z" fill="${t.color}"/></marker>`).join('');
-  const routeTip='<marker id="tip-route" viewBox="0 0 8 8" refX="7.6" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 L2 4Z" fill="#97e4c5"/></marker>';
+  const routeTip=`<marker id="tip-route" viewBox="0 0 8 8" refX="7.6" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 L2 4Z" fill="${overview.entryFocus?'var(--origin-color)':'#97e4c5'}"/></marker>`;
   const boxes=new Map(chapterNodes().map(n=>[n.id,nodeBounds(n)]));
   const paths=[`<defs>${markers}${routeTip}</defs>`], labels=[], anchors=[];
   for (const e of chapterEdges()) {
     const a=nodeById(e.from), b=nodeById(e.to), g=wire(a,b,e);
-    const onPath=overview.memory?.chosen.has(e.id), faded=overview.memory&&!onPath;
-    const type=a.type==='choice'?b.type:a.type, color=onPath?'#97e4c5':NODE_TYPES[type].color;
+    const branch=overview.entryFocus;
+    const onPath=branch?branch.edges.has(e.id):overview.memory?.chosen.has(e.id);
+    const faded=!onPath&&(branch?!branch.limited:overview.memory);
+    const type=a.type==='choice'?b.type:a.type, color=onPath?(branch?'var(--origin-color)':'#97e4c5'):NODE_TYPES[type].color;
     const conditional=!!e.rules?.length, caption=edgeCaption(e);
     const hint=escapeHtml((e.label||'Переход к «'+b.title+'»')+'\nИзменить подпись и условия перехода');
     paths.push(`<path class="wire-line" d="${g.d}" stroke="${color}" stroke-width="${onPath?3:1.7}" fill="none" opacity="${faded?.3:.9}" ${faded?'stroke-dasharray="5 3"':''} marker-end="url(#tip-${onPath?'route':type})"/><path class="wire-hit" d="${g.d}" data-action="edit-edge" data-id="${idAttr(e.id)}"><title>${hint}</title></path>`);
@@ -1438,7 +1518,7 @@ function renameOnCard(n) {
   function saveTitle(value) {
     if(nodeById(n.id)!==n||n.title===value)return;
     if(!recorded){remember();recorded=true;}
-    n.title=value;persist();
+    n.title=value;persist();refreshEntryNames(n);
     const field=document.querySelector('#inspector [data-edit="title"]');
     if(field?.dataset.id===n.id)field.value=value;
   }
@@ -1566,7 +1646,12 @@ function beginReading(entry,preview=null) {
 function previewScene(id) {
   const p=project(), index=storyIndex(p);
   if(!index.nodes.has(id))return;
-  const marked=overview.loreId?null:validStoryPath(p,index,overview.path);
+  const chapterBranch=ui.page==='map'?overview.entryFocus:null;
+  if(chapterBranch){
+    const path=chapterBranch.pathTo(id);
+    if(path){beginReading(path,{id,source:'origin'});return;}
+  }
+  const marked=overview.loreId||chapterBranch?null:validStoryPath(p,index,overview.path);
   const at=marked?.findLastIndex(step=>step.node===id)??-1;
   if(at>=0){beginReading(marked.slice(0,at+1),{id,source:'map'});return;}
   if(marked?.length) {
@@ -1574,7 +1659,7 @@ function previewScene(id) {
     if(extended.path){beginReading(extended.path,{id,source:'map'});return;}
   }
   const result=findStoryPath(p,index,id);
-  if(result.path){beginReading(result.path,{id,source:marked?'other':'found'});return;}
+  if(result.path){beginReading(result.path,{id,source:marked||chapterBranch?'other':'found'});return;}
   const message=result.limited?'Автопоиск достиг предела сочетаний. Можно выбрать путь на карте или начать без прошлых решений.':'Сейчас условия закрывают путь к этой сцене. Можно посмотреть её без прошлых решений.';
   modal('Проверить отсюда',`<div class="modal-body"><h3 class="preview-target">${esc(index.nodes.get(id).title)}</h3><p class="context-copy">${message}</p></div><div class="form-footer"><button class="btn subtle" data-action="preview-map">${icon('map',15)}На карту</button><button class="btn primary" data-action="preview-isolated" data-id="${idAttr(id)}">${icon('play',15)}Проверить отдельно</button></div>`);
 }
@@ -1589,7 +1674,7 @@ function historyTitle(path,index) {
 }
 function previewHeader(session,index) {
   const {id,source}=session.preview;
-  const location=source==='map'?'Выбранная на карте ветка':source==='other'?'Другой доступный путь':source==='isolated'?'Проверка без прошлых решений':'Путь к сцене';
+  const location=source==='map'?'Выбранная на карте ветка':source==='origin'?'Выбранное начало главы':source==='other'?'Другой доступный путь':source==='isolated'?'Проверка без прошлых решений':'Путь к сцене';
   return `<details class="preview-history"><summary>${icon('branch',16)}<span><small>${location} · ${esc(index.nodes.get(id).title)}</small><strong>${esc(historyTitle(session.entry,index))}</strong></span><span class="switch-history">Сменить путь ${icon('chevron-down',13)}</span></summary><div class="preview-paths"></div></details>`;
 }
 function showPreviewHistories() {
@@ -1635,9 +1720,10 @@ function renderReading() {
     const dest=nodeById(e.to);
     return `<button data-action="read-next" data-id="${idAttr(e.id)}"><span>${esc(e.label||dest.title)}${n.chapter!==dest.chapter?'<small>'+esc(chapterName(dest.chapter))+'</small>':''}</span>${icon('arrow',16)}</button>`;
   }).join('');
-  const body=`<div class="reader-image ${n.art==='radio'?'receiver':project().artwork?'forest':'abstract'}"><span>${typeTag(n.type)}</span></div>
+  const origin=readerOrigin(playSession.path,n.chapter);
+  const body=`<div class="reader-image ${n.art==='radio'?'receiver':project().artwork?'forest':'abstract'}"><span>${typeTag(n.type,chapterTypeName(n,outgoing))}</span></div>
     ${playSession.preview?previewHeader(playSession,storyIndex(project())):''}
-    <div class="reader-body"><div class="reader-location">${esc(chapterName(n.chapter))} <span> / </span> #${pad(n.no)}</div><h3 tabindex="-1">${esc(n.title)}</h3>${n.description?'<p class="reader-description">'+esc(n.description)+'</p>':''}
+    <div class="reader-body"><div class="reader-location">${esc(chapterName(n.chapter))} <span> / </span> #${pad(n.no)}</div>${origin?`<p class="reader-origin">${icon(origin.type==='ending'?'ending':'branch',14)}${esc(afterOrigin(origin))}</p>`:''}<h3 tabindex="-1">${esc(n.title)}</h3>${n.description?'<p class="reader-description">'+esc(n.description)+'</p>':''}
     ${n.lines.length?'<div class="reader-lines">'+n.lines.map(l=>`<div><b>${esc(l.speaker||'Рассказчик')}</b><p>${esc(l.text)}</p></div>`).join('')+'</div>':''}
     <div class="reader-choices">${choices||'<div class="reader-end">'+icon(unfinished?'edit':'ending',16)+end+'</div>'}</div>${explanation}</div>
     <div class="reader-controls"><button class="quiet-button" data-action="read-back" ${playSession.path.length<=playSession.entry.length?'disabled':''}>${icon('arrow-left',15)}Назад</button><button class="quiet-button" data-action="read-restart">${icon('reset',14)}${playSession.preview?'К началу проверки':'Сначала'}</button><button class="quiet-button" data-action="read-route">${icon('eye',15)}Показать ветку</button><button class="quiet-button" data-action="jump" data-id="${idAttr(n.id)}">${icon('map',14)}К узлу</button></div>`;
@@ -1707,7 +1793,7 @@ function previousFork(p,index,path) {
 
 // A single route needs only the rules on its way to the destination. For
 // preview alternatives, keep earlier choices that can affect later scenes too.
-function searchStoryRoutes(p,index,target,{finalEdge=null,prefix=null,limit=1}={}) {
+function searchStoryRoutes(p,index,target,{finalEdge=null,prefix=null,limit=1,intoChapter=null}={}) {
   if (!index.nodes.has(target)) return {paths:[]};
   const alternatives=limit>1;
   const ancestors = new Set([target]), pending = [target];
@@ -1741,6 +1827,16 @@ function searchStoryRoutes(p,index,target,{finalEdge=null,prefix=null,limit=1}={
       }
     }
   }
+  // For a chapter branch, keep the full decision history up to its named
+  // origin. After crossing that boundary, explore only the destination chapter.
+  if(intoChapter){
+    for(const node of p.nodes){
+      if(node.chapter!==intoChapter&&node.id!==target)continue;
+      for(const edge of index.outgoing.get(node.id)){
+        if(index.nodes.get(edge.to).chapter===intoChapter)collectRules(edge);
+      }
+    }
+  }
   const first = p.chapters.find(c => c.start)?.start;
   let roots = [first], initialMask=0n;
   if (prefix?.length) {
@@ -1752,16 +1848,25 @@ function searchStoryRoutes(p,index,target,{finalEdge=null,prefix=null,limit=1}={
     roots = [...ancestors].filter(id=>!index.incoming.get(id).length);
     if (!roots.length) roots = [p.chapters.find(c=>ancestors.has(c.start))?.start || target];
   }
-  const states = [], seen = new Map(), paths=[];
+  const states = [], seen = new Map(), paths=[], reached=new Map(), transitions=new Set();
   let limited=false;
-  function enqueue(node,mask,parent,via,branch) {
+  function enqueue(node,mask,parent,via,branch,inside=false) {
     let masks = seen.get(node);
     if (!masks) { masks=new Set(); seen.set(node,masks); }
-    const key=alternatives?mask.toString(36)+'/'+branch:mask;
+    const key=intoChapter?(mask<<1n)|BigInt(inside):alternatives?mask.toString(36)+'/'+branch:mask;
     if (masks.has(key)) return;
     if(states.length>=30000){limited=true;return;}
     masks.add(key);
-    states.push({node,mask,parent,via,branch});
+    if(inside&&!reached.has(node))reached.set(node,states.length);
+    states.push({node,mask,parent,via,branch,inside});
+  }
+  function pathAt(i) {
+    const path=[];
+    for(let cursor=i;cursor!==-1;cursor=states[cursor].parent){
+      const {node,via}=states[cursor];
+      path.push({node,via});
+    }
+    return path.reverse();
   }
   for (const root of roots) enqueue(root,initialMask|(flags.node.get(root)||0n),-1,prefix?.at(-1)?.via||null,alternatives?'root/'+root:'');
   let activeMask = 0n;
@@ -1773,25 +1878,29 @@ function searchStoryRoutes(p,index,target,{finalEdge=null,prefix=null,limit=1}={
   for (let i=0; i<states.length; i++) {
     const state = states[i];
     activeMask = state.mask;
-    if (state.node===target && (!finalEdge || transitionOpen(finalEdge,memory))) {
+    if (!intoChapter && state.node===target && (!finalEdge || transitionOpen(finalEdge,memory))) {
       if(paths.length===limit)return {paths,limited:true};
-      const path=[];
-      for (let cursor=i; cursor!==-1; cursor=states[cursor].parent) {
-        const {node,via}=states[cursor];
-        path.push({node,via});
-      }
-      path.reverse();
+      const path=pathAt(i);
       if (finalEdge) path.push({node:finalEdge.to,via:finalEdge.id});
       paths.push(prefix?.length ? prefix.slice(0,-1).concat(path) : path);
       if(!alternatives)return {paths,limited:false};
     }
     const outgoing=index.outgoing.get(state.node);
     for (const edge of outgoing) {
-      if (!ancestors.has(edge.to) || !transitionOpen(edge,memory)) continue;
+      const inDestination=!!intoChapter&&index.nodes.get(edge.to).chapter===intoChapter;
+      const inside=inDestination&&(state.inside||state.node===target);
+      if(!inside&&(state.inside||!ancestors.has(edge.to)))continue;
+      if(!transitionOpen(edge,memory))continue;
       const mask=activeMask | (flags.edge.get(edge.id)||0n) | (flags.node.get(edge.to)||0n);
+      if(inside){
+        transitions.add(edge.id);
+        enqueue(edge.to,mask,i,edge.id,state.branch,true);
+        if(state.inside||!ancestors.has(edge.to))continue;
+      }
       enqueue(edge.to,mask,i,edge.id,alternatives&&outgoing.length>1?'edge/'+edge.id:state.branch);
     }
   }
+  if(intoChapter)return {nodes:new Set(reached.keys()),edges:transitions,limited,pathTo:id=>reached.has(id)?pathAt(reached.get(id)):null};
   return {paths,limited};
 }
 
@@ -1808,7 +1917,7 @@ let overview = {};
 let lastDiagram = ui.page;
 
 function resetOverview() {
-  overview = {projectId:project().id,path:null,loreId:null,loreScene:null,zoom:null,left:0,top:0,showLore:true,layout:null};
+  overview = {projectId:project().id,path:null,loreId:null,loreScene:null,originByChapter:new Map(),zoom:null,left:0,top:0,showLore:true,layout:null};
 }
 
 function chapterColumns(nodes,chapter,index) {
@@ -1881,9 +1990,12 @@ function timelineWire(a,b,ordinal,portOffset,graphTop) {
 function timelineBand(band) {
   const {chapter,i,x,width,color,lore}=band;
   const chip=l=>`<button class="band-chip kind-${l.kind}${l.id===overview.loreId?' focused-chip':''}" data-action="edit-lore" data-id="${idAttr(l.id)}" title="${esc(LORE_KINDS[l.kind].name+' · '+l.title)}">${icon(LORE_KINDS[l.kind].icon,12)}<span>${esc(l.title)}</span></button>`;
+  const origins=overview.starts.chapters.get(chapter.id).origins;
+  const beginnings=[...origins.values()].map(({source})=>`<button class="band-origin" data-action="focus-origin" data-id="${idAttr(source.id)}" data-chapter="${idAttr(chapter.id)}" style="--origin-color:${chapterOriginColor(source)}">${icon(source.type==='ending'?'ending':'branch',13)}${esc(afterOrigin(source))}</button>`).join('');
+  const shelf=(beginnings?`<div class="band-origins" aria-label="Начала главы ${i+1}">${beginnings}</div>`:'')+(overview.showLore&&lore.length?`<div class="band-lore" aria-label="Лор главы ${i+1}">${lore.map(chip).join('')}</div>`:'');
   return `<section class="timeline-band" data-band="${idAttr(chapter.id)}" aria-label="${esc(chapterName(chapter.id))}" style="left:${x}px;width:${width}px;--band-color:${color}">
     <header class="band-head"><span class="band-number">Глава ${pad(i+1)}</span><div><h3 title="${esc(chapter.title)}">${esc(chapter.title)}</h3><button class="band-open" data-action="chapter" data-id="${idAttr(chapter.id)}" aria-label="Редактировать главу ${i+1}" title="Открыть карту главы">${icon('edit',13)}Редактировать</button></div></header>
-    ${overview.showLore && lore.length?`<div class="band-lore" aria-label="Лор главы ${i+1}">${lore.map(chip).join('')}</div>`:''}
+    ${shelf?`<div class="band-shelf">${shelf}</div>`:''}
     ${band.nodes.length?'':`<button class="empty-band" data-action="timeline-first" data-id="${idAttr(chapter.id)}">${icon('plus',15)}Добавить первую сцену</button>`}
   </section>`;
 }
@@ -1895,7 +2007,7 @@ function timelineCard(n,point,index,memory,tip) {
   const choice=n.type==='choice';
   const unfinished=needsContinuation(n,index.outgoing.get(n.id).length);
   return `<article class="timeline-card${choice?' with-variants':''}${memory?(onPath?' on-path':' off-path'):''}${tip===n.id?' path-tip':''}${loreCardClass(n.id)}${n.id===overview.loreScene?' current-appearance':''}${unfinished?' unfinished-scene':''}" data-scene="${idAttr(n.id)}" style="left:${point.x}px;top:${point.y}px;${typedStyle(n)}">
-    <button class="timeline-scene" data-action="jump" data-id="${idAttr(n.id)}" title="${esc('Открыть сцену «'+n.title+'» в главе')}">${choice?'':typeTag(n.type)}<strong>${esc(n.title)}</strong>${caption}</button>
+    <button class="timeline-scene" data-action="jump" data-id="${idAttr(n.id)}" title="${esc('Открыть сцену «'+n.title+'» в главе')}">${choice?'':typeTag(n.type,chapterTypeName(n,index.outgoing.get(n.id)))}<strong>${esc(n.title)}</strong>${caption}</button>
     ${choice?`<button class="timeline-variants" data-action="edit-choice" data-id="${idAttr(n.id)}" aria-label="${esc('Редактировать варианты «'+n.title+'»')}">${icon('choice',12)}Варианты · ${index.outgoing.get(n.id).length}${icon('edit',10)}</button>`:''}
     <button class="scene-preview" data-action="preview-scene" data-id="${idAttr(n.id)}" aria-label="${esc('Проверить отсюда · '+n.title)}" title="Проверить отсюда">${icon('play',12)}</button>
     <button class="scene-eye" data-action="trace-to" data-id="${idAttr(n.id)}" aria-label="${esc('Показать путь к сцене «'+n.title+'»')}" title="Показать путь к этой сцене">${icon(onPath?'check':'eye',14)}</button></article>`;
@@ -1971,6 +2083,7 @@ function selectAppearance(id) {
 }
 
 function showLoreOnMap(id) {
+  overview.originByChapter.clear();
   overview.loreId=id;overview.loreScene=null;ui.page='timeline';
   renderAll();
   revealTimelineScene(overview.loreScene);
@@ -2001,8 +2114,8 @@ function renderTimeline(index) {
       <div class="timeline-camera">${iconButton('timeline-out','minus','Уменьшить шкалу')}<button data-action="timeline-actual" id="timeline-percent" title="Масштаб 100%"></button>${iconButton('timeline-in','plus','Увеличить шкалу')}${iconButton('timeline-fit','fit','Уместить всю историю')}</div></div>`;
   const pane=byId('timeline-scroll');
   const board=pane.querySelector('.timeline-board');
-  const loreHeight=[...board.querySelectorAll('.band-lore')].reduce((max,row)=>Math.max(max,row.offsetHeight),0);
-  const graphTop=loreHeight?Math.max(TIMELINE_CARD.top,72+loreHeight+20):TIMELINE_CARD.top-34;
+  const shelfHeight=[...board.querySelectorAll('.band-shelf')].reduce((max,row)=>Math.max(max,row.offsetHeight),0);
+  const graphTop=shelfHeight?Math.max(TIMELINE_CARD.top,72+shelfHeight+20):TIMELINE_CARD.top-34;
   const shift=graphTop-layout.graphTop;
   for(const pos of layout.cards.values())pos.y+=shift;
   layout.height+=shift;
@@ -2088,6 +2201,7 @@ function enableTimelinePan(pane) {
 
 function showTimelinePath(path,reveal=true) {
   if (overview.projectId!==project().id) resetOverview();
+  overview.originByChapter.clear();
   const action=document.activeElement?.dataset.action, id=document.activeElement?.dataset.id;
   overview.loreId=null;overview.loreScene=null;
   overview.path=path;
@@ -2135,6 +2249,197 @@ function traceTimeline(id,isEdge) {
 
 function openLooseLore() {
   modal('Общий лор',`<div class="modal-body timeline-lore-list">${overview.layout.unassigned.map(l=>`<button class="quiet-button" data-action="edit-lore" data-id="${idAttr(l.id)}">${loreChip(l)}<span>${esc(l.description)}</span>${icon('chevron-right',14)}</button>`).join('')}</div>`);
+}
+
+</script>
+<script>
+// Chapter starts are ordinary story transitions. Their stable edge IDs keep
+// conditions, undo, and exported projects in sync when a beginning is edited.
+function chapterStarts(p,index) {
+  const order=new Map(p.chapters.map((c,i)=>[c.id,i]));
+  const chapters=new Map(p.chapters.map(c=>[c.id,{id:c.id,origins:new Map(),arrivals:new Map(),branches:new Map()}]));
+  for(const edge of p.edges){
+    const source=index.nodes.get(edge.from), dest=index.nodes.get(edge.to);
+    if(order.get(source.chapter)>=order.get(dest.chapter))continue;
+    const chapter=chapters.get(dest.chapter);
+    if(!chapter.origins.has(source.id))chapter.origins.set(source.id,{source,edges:[],targets:new Map()});
+    const origin=chapter.origins.get(source.id);
+    origin.edges.push(edge);origin.targets.set(dest.id,dest);
+    if(!chapter.arrivals.has(dest.id))chapter.arrivals.set(dest.id,new Set());
+    chapter.arrivals.get(dest.id).add(source.id);
+  }
+  return {order,chapters,index};
+}
+
+function priorEndings(p,chapterId) {
+  const ci=p.chapters.findIndex(c=>c.id===chapterId);
+  const prior=new Set((ci<0?p.chapters:p.chapters.slice(0,ci)).map(c=>c.id));
+  return p.nodes.filter(n=>n.type==='ending'&&prior.has(n.chapter));
+}
+
+function branchFrom(chapter,sourceId) {
+  if(!chapter.branches.has(sourceId)){
+    chapter.branches.set(sourceId,searchStoryRoutes(project(),overview.starts.index,sourceId,{intoChapter:chapter.id}));
+  }
+  return chapter.branches.get(sourceId);
+}
+
+function afterOrigin(n) {
+  const kind={ending:'финала',choice:'выбора',dialogue:'диалога',scene:'сцены'}[n.type];
+  return 'После '+kind+' «'+n.title+'»';
+}
+
+function chapterTypeName(n,outgoing) {
+  if(n.type!=='ending')return NODE_TYPES[n.type].name;
+  const p=project(), order=p.chapters.findIndex(c=>c.id===n.chapter);
+  return outgoing.some(e=>p.chapters.findIndex(c=>c.id===nodeById(e.to).chapter)>order)?'Финал главы':'Финал';
+}
+
+function readerOrigin(path,chapterId) {
+  const p=project(), order=p.chapters.findIndex(c=>c.id===chapterId);
+  for(let i=path.length-2;i>=0;i--){
+    const n=nodeById(path[i].node);
+    if(n.chapter!==chapterId)return p.chapters.findIndex(c=>c.id===n.chapter)<order?n:null;
+  }
+  return null;
+}
+
+function chapterOriginColor(n) {
+  return BAND_COLORS[(n.no-1)%BAND_COLORS.length];
+}
+
+function entryCaption({source,targets}) {
+  const names=[...targets.values()].map(n=>n.title||'Без названия').join(' · ');
+  return 'Глава '+(overview.starts.order.get(source.chapter)+1)+' · '+(targets.size>1?'Начала':'Начало')+' — '+names;
+}
+
+function refreshEntryNames(n) {
+  const chapter=overview.starts?.chapters.get(n.chapter);
+  if(!chapter?.arrivals.has(n.id))return;
+  for(const chip of byId('chapter-starts').querySelectorAll('.origin-choice')){
+    const origin=chapter.origins.get(chip.dataset.id);
+    if(origin?.targets.has(n.id))chip.querySelector('small').textContent=entryCaption(origin);
+  }
+}
+
+function renderChapterStrip() {
+  const host=byId('chapter-starts'), starts=overview.starts;
+  const chapter=ui.page==='map'&&starts?.chapters.get(ui.chapter);
+  const visible=chapter&&(chapter.origins.size||priorEndings(project(),chapter.id).length);
+  host.hidden=!visible;
+  if(!visible){host.replaceChildren();return;}
+  const active=overview.originByChapter.get(chapter.id);
+  const chips=[...chapter.origins.values()].map(origin=>{
+    const {source}=origin;
+    return `<button class="origin-choice" data-action="focus-origin" data-chapter="${idAttr(chapter.id)}" data-id="${idAttr(source.id)}" aria-pressed="${source.id===active}" style="--origin-color:${chapterOriginColor(source)}"><span>${icon(NODE_TYPES[source.type].icon,14)}${esc(afterOrigin(source))}</span><small>${esc(entryCaption(origin))}</small></button>`;
+  }).join('');
+  const reset=chips?`<button class="all-origins" data-action="all-origins" aria-pressed="${!active}">Все ветки</button>`:'';
+  host.innerHTML=`<div class="origin-heading">${icon('branch',16)}<strong>Начала главы</strong></div><div class="origin-scroll" role="group" aria-label="Ветки по исходам предыдущих глав">${reset}${chips}</div><button class="manage-origins" data-action="manage-origins" data-chapter="${idAttr(chapter.id)}">${icon(chips?'sliders':'plus',15)}${chips?'Настроить начала':'Продолжить финалы'}</button>`;
+  if(overview.entryFocus?.limited||overview.entryFocus?.nodes.size===0){
+    host.insertAdjacentHTML('beforeend',`<span class="origin-status" role="status">${overview.entryFocus.limited?'Проверена часть возможных путей':'Условия закрывают вход в эту главу'}</span>`);
+  }
+}
+
+function focusChapterOrigin(chapterId,sourceId) {
+  const chapter=overview.starts?.chapters.get(chapterId), origin=chapter?.origins.get(sourceId);
+  if(!origin)return;
+  const branch=branchFrom(chapter,sourceId);
+  const entry=origin.edges.find(e=>branch.edges.has(e.id))||origin.edges[0];
+  const switched=ui.chapter!==chapterId||ui.page!=='map';
+  overview.originByChapter.set(chapterId,sourceId);
+  ui.chapter=chapterId;ui.selected=entry.to;ui.page='map';ui.tool='pointer';ui.source=null;
+  renderAll(switched);
+  revealNode(nodeById(entry.to),true);
+  const chip=byId('chapter-starts').querySelector('[data-action="focus-origin"][aria-pressed="true"]');
+  chip?.scrollIntoView({block:'nearest',inline:'nearest'});chip?.focus({preventScroll:true});
+}
+
+function sceneOrigins(n) {
+  const {index,chapters}=overview.starts, chapter=chapters.get(n.chapter);
+  if(!chapter.origins.size)return '';
+  // Only test origins upstream of the selected card. A local cycle may revisit it.
+  const seen=new Set([n.id]), pending=[n.id], candidates=new Set();
+  for(let i=0;i<pending.length;i++){
+    const id=pending[i];
+    for(const source of chapter.arrivals.get(id)||[])candidates.add(source);
+    for(const edge of index.incoming.get(id)){
+      if(seen.has(edge.from)||index.nodes.get(edge.from).chapter!==n.chapter)continue;
+      seen.add(edge.from);pending.push(edge.from);
+    }
+  }
+  const sources=[...candidates].filter(id=>branchFrom(chapter,id).nodes.has(n.id));
+  if(!sources.length)return '';
+  const heading=sources.length>1?'Общая сцена для веток':'Ветка главы';
+  return `<section class="scene-origins"><strong>${heading}</strong>${sources.map(id=>{
+    const {source}=chapter.origins.get(id);
+    return `<button data-action="jump" data-id="${idAttr(id)}" title="Открыть исходную сцену" style="--origin-color:${chapterOriginColor(source)}">${icon(source.type==='ending'?'ending':'scene',14)}<span>${esc(afterOrigin(source))} <small>Глава ${overview.starts.order.get(source.chapter)+1}</small></span></button>`;
+  }).join('')}</section>`;
+}
+
+function entryFields(chapterId,initialSource='',onlySource=false) {
+  const p=project(), chapter=overview.starts?.chapters.get(chapterId);
+  const sources=new Map(priorEndings(p,chapterId).map(n=>[n.id,n]));
+  for(const origin of chapter?.origins.values()||[])sources.set(origin.source.id,origin.source);
+  if(!sources.size)return '';
+  const targets=p.nodes.filter(n=>n.chapter===chapterId);
+  const byChapter=new Map();
+  for(const source of sources.values()){
+    if(onlySource&&source.id!==initialSource)continue;
+    if(!byChapter.has(source.chapter))byChapter.set(source.chapter,[]);
+    byChapter.get(source.chapter).push(source);
+  }
+  const groups=p.chapters.filter(c=>byChapter.has(c.id)).reverse().map((c,i)=>{
+    const group=byChapter.get(c.id);
+    const open=i===0||group.some(n=>n.id===initialSource||chapter?.origins.has(n.id));
+    const rows=group.map(source=>{
+      const links=chapter?.origins.get(source.id)?.edges||[];
+      return (links.length?links:[null]).map(edge=>{
+        const newScene=!edge&&source.id===initialSource;
+        const options=targets.map(n=>`<option value="node:${idAttr(n.id)}" ${edge?.to===n.id?'selected':''}>#${pad(n.no)} · ${esc(n.title)}</option>`).join('');
+        const kind=source.type==='ending'?'Финал':NODE_TYPES[source.type].name;
+        return `<div class="entry-row" data-source="${idAttr(source.id)}" data-edge="${idAttr(edge?.id||'')}"><label><span class="entry-caption">${icon(NODE_TYPES[source.type].icon,15)}${kind} «${esc(source.title)}» <small>#${pad(source.no)}</small></span>${edge?.label?`<small class="entry-transition">${esc(edge.label)}</small>`:''}<select class="entry-target"><option value="">${edge?'Отвязать эту сцену':'Без продолжения в этой главе'}</option><option value="new" ${newScene?'selected':''}>Создать отдельную сцену</option>${options}</select></label><label class="field entry-name" ${newScene?'':'hidden'}><span>Первая сцена ветки</span><input maxlength="240" placeholder="${esc('После «'+source.title+'»')}"></label></div>`;
+      }).join('');
+    }).join('');
+    return `<details class="entry-group" ${open?'open':''}><summary>${esc(chapterName(c.id))}</summary>${rows}</details>`;
+  }).join('');
+  return `<div class="entry-fields">${groups}</div>`;
+}
+
+function openChapterStarts(id,source='') {
+  const c=chapterById(id);if(!c)return;
+  const help=source?'Выбери первую сцену после этого финала.':'Выбери для каждого финала свою первую сцену. Если пути сходятся сразу, укажи одну сцену у обоих.';
+  modal('Начала главы',`<form id="starts-form"><div class="modal-body"><p class="writer-location">${icon('layers',15)}${esc(chapterName(id))}</p><p class="entry-help">${help}</p>${entryFields(id,source,!!source)}</div>${formFooter('Сохранить начала')}</form>`,'starts-modal');
+  modalContext={chapter:id,source};
+}
+
+function entryChanges(form) {
+  const changes=[];
+  for(const row of form.querySelectorAll('.entry-row')){
+    const value=row.querySelector('select').value;
+    const edge=row.dataset.edge?project().edges.find(e=>e.id===row.dataset.edge):null;
+    if(value===(edge?'node:'+edge.to:''))continue;
+    changes.push({source:row.dataset.source,edge,value,title:row.querySelector('input').value.trim()});
+  }
+  return changes;
+}
+
+function createEntryScene(p,c,title) {
+  const nodes=p.nodes.filter(n=>n.chapter===c.id);
+  const y=nodes.reduce((bottom,n)=>Math.max(bottom,n.y+desktopShape(n).h+76),0);
+  const n=makeNode(p,c.id,'scene',title,{x:nodes.length?Math.min(...nodes.map(n=>n.x)):0,y});
+  if(nodes.some(s=>s.mobile))n.mobile={x:0,y:Math.max(y,...nodes.filter(s=>s.mobile).map(s=>s.mobile.y+172))};
+  p.nodes.push(n);if(!c.start)c.start=n.id;
+  return n;
+}
+
+function applyEntryChanges(p,c,changes) {
+  for(const {source,edge,value,title} of changes){
+    if(!value){p.edges=p.edges.filter(e=>e!==edge);continue;}
+    const dest=value==='new'?createEntryScene(p,c,title||'После «'+nodeById(source).title+'»'):nodeById(value.slice(5));
+    if(!dest||dest.chapter!==c.id)continue;
+    if(edge){edge.to=dest.id;delete edge.ports;}
+    else p.edges.push(makeEdge(source,dest.id));
+  }
 }
 
 </script>
@@ -2372,7 +2677,8 @@ function renderAll(fit=false) {
   const p=project();
   if(overview.projectId!==p.id)resetOverview();
   const allChapters=ui.page==='timeline', diagram=allChapters||ui.page==='map';
-  const story=allChapters||overview.path?storyIndex(p):null;
+  const story=diagram||overview.path?storyIndex(p):null;
+  overview.starts=diagram?chapterStarts(p,story):null;
   if(overview.path)overview.path=validStoryPath(p,story,overview.path);
   overview.occurrences=loreOccurrences(p);
   if(!overview.occurrences.byLore.has(overview.loreId)){overview.loreId=null;overview.loreScene=null;}
@@ -2380,11 +2686,15 @@ function renderAll(fit=false) {
   overview.memory=overview.path&&!overview.loreId?readingMemory(p,overview.path):null;
   if(diagram)lastDiagram=ui.page;
   if (!chapterById(ui.chapter)) ui.chapter=p.chapters[0].id;
+  const entries=overview.starts?.chapters.get(ui.chapter), origin=overview.originByChapter.get(ui.chapter);
+  if(entries&&!entries.origins.has(origin))overview.originByChapter.delete(ui.chapter);
+  overview.entryFocus=ui.page==='map'&&entries.origins.has(origin)?branchFrom(entries,origin):null;
   if (!nodeById(ui.selected) || nodeById(ui.selected).chapter!==ui.chapter) ui.selected=chapterById(ui.chapter).start || chapterNodes()[0]?.id || null;
   const navPage=diagram?'map':ui.page;
   document.title=(allChapters?'Все главы':views[navPage][0])+' · '+p.title+' — Развилка';
   byId('main-nav').innerHTML=Object.entries(views).map(([key,[title,glyph]])=>`<button data-action="page" data-page="${key}" class="nav-item ${key===navPage?'active':''}" ${key===navPage?'aria-current="page"':''}>${icon(glyph,17)}<span>${title}</span></button>`).join('');
   byId('project-title').textContent=p.title;
+  byId('project-title').parentElement.setAttribute('aria-label','Переименовать проект «'+p.title+'»');
   byId('start-own').hidden=!(p.id==='quiet-air'&&studio.projects.length===1);
   byId('project-cover').classList.toggle('plain',!p.artwork);
   byId('project-meta').innerHTML=`<span>${icon('book',15)}Визуальная новелла</span>${p.genre?'<i></i><span>'+esc(p.genre)+'</span>':''}`;
@@ -2398,6 +2708,7 @@ function renderAll(fit=false) {
   const actions=allChapters?`<button class="timeline-lore-toggle" data-action="timeline-lore" aria-pressed="${overview.showLore}" aria-label="Показывать лор глав" title="Показывать лор глав">${icon('book',16)}<span>Лор</span></button><button data-action="trace-toggle" class="btn route-toggle ${overview.memory?'enabled':''}" aria-label="${focusLabel}" title="${focusLabel}" aria-pressed="${!!overview.memory}" ${p.nodes.length?'':'disabled'}>${icon('eye',17)}<span class="route-label">${focusLabel}</span><span class="route-label-compact">${compactFocus}</span></button>`:`<div class="history-actions">${iconButton('undo','undo','Отменить (Ctrl+Z)')}${iconButton('redo','redo','Повторить (Ctrl+Shift+Z)')}</div><span class="tool-divider"></span><button class="btn primary add-button" data-action="${mainAction[0]}">${icon('plus',17)}${mainAction[1]}</button>`;
   byId('workbar').classList.toggle('diagram-bar',diagram);
   byId('workbar').innerHTML=`<div class="view-context"><h2>${views[navPage][0]}</h2>${scope}</div><div class="work-actions">${actions}</div>`;
+  renderChapterStrip();
   if (allChapters) { mapResize?.disconnect(); renderTimeline(story); }
   else if (ui.page==='map') { renderMap(); if (fit) fitGraph(true); }
   else { mapResize?.disconnect(); renderCollection(); }
@@ -2434,10 +2745,11 @@ function renderInspector() {
     return `<div class="transition-row"><button class="jump-node" data-action="jump" data-id="${idAttr(target.id)}"><i style="background:${NODE_TYPES[target.type].color}"></i><span>${esc(e.label || target.title)}${target.chapter!==n.chapter?'<small>'+esc(chapterName(target.chapter))+'</small>':''}${e.rules?.length?'<small>'+esc(countWords(e.rules.length,['условие','условия','условий']))+'</small>':''}</span>${icon('chevron-right',12)}</button>${iconButton('edit-edge','edit','Изменить переход',`data-id="${idAttr(e.id)}"`)}</div>`;
   }).join('');
   panel.innerHTML=`<div class="inspector-head"><span>${icon('panel',16)}Детали узла</span>${iconButton('hide-inspector','x','Закрыть детали узла')}</div>
-    <div class="inspector-scroll"><div class="inspector-id"><button class="type-edit" data-action="node-type" title="Изменить тип узла">${typeTag(n.type)}${icon('chevron-down',12)}</button><span class="inspector-ident"><span class="inspector-no">УЗЕЛ #${pad(n.no)}</span>${iconButton('toggle-important','spark',n.important?'Снять отметку «Ключевой момент»':'Отметить ключевой момент',`aria-pressed="${!!n.important}"`)}</span></div>
+    <div class="inspector-scroll"><div class="inspector-id"><button class="type-edit" data-action="node-type" title="Изменить тип узла">${typeTag(n.type,chapterTypeName(n,outgoing))}${icon('chevron-down',12)}</button><span class="inspector-ident"><span class="inspector-no">УЗЕЛ #${pad(n.no)}</span>${iconButton('toggle-important','spark',n.important?'Снять отметку «Ключевой момент»':'Отметить ключевой момент',`aria-pressed="${!!n.important}"`)}</span></div>
     <label class="field"><span>Название</span><input data-edit="title" data-id="${idAttr(n.id)}" value="${esc(n.title)}" maxlength="240" placeholder="Название узла"></label>
     <button class="inspect-preview" data-action="preview-scene" data-id="${idAttr(n.id)}">${icon('play',14)}Проверить отсюда</button>
-    ${n.type!=='ending'?`<button class="writer-from-scene" data-action="${n.type==='choice'?'edit-choice':'new-choice'}" data-id="${idAttr(n.id)}">${icon('branch',15)}${n.type==='choice'?'Редактировать варианты':'Добавить выбор после сцены'}</button>`:''}
+    ${sceneOrigins(n)}
+    ${n.type==='ending'?`<button class="writer-from-scene" data-action="continue-ending" data-id="${idAttr(n.id)}" aria-haspopup="true">${icon('layers',15)}Продолжить в другой главе</button>`:`<button class="writer-from-scene" data-action="${n.type==='choice'?'edit-choice':'new-choice'}" data-id="${idAttr(n.id)}">${icon('branch',15)}${n.type==='choice'?'Редактировать варианты':'Добавить выбор после сцены'}</button>`}
     <label class="field"><span>Описание</span><textarea data-edit="description" data-id="${idAttr(n.id)}" rows="4" placeholder="Что происходит в этой точке истории?">${esc(n.description)}</textarea></label>
     <section class="inspector-section"><div class="section-line"><h3>${icon('book',15)}Связанный лор</h3>${iconButton('attach-lore','plus','Привязать запись лора')}</div>
     <div class="chips">${related.length?related.map(l=>`<button class="plain-chip" data-action="edit-lore" data-id="${idAttr(l.id)}">${loreChip(l)}</button>`).join(''):'<button class="text-action" data-action="attach-lore">Привязать запись</button>'}</div></section>
@@ -2480,7 +2792,7 @@ function rememberPlace() {
   const pane=mapPane(), w=pane?.clientWidth||lastPaneSize?.w, h=pane?.clientHeight||lastPaneSize?.h;
   const map=w&&h?{x:(w/2-camera.x)/camera.scale,y:(h/2-camera.y)/camera.scale,scale:camera.scale}:null;
   const place={diagram:lastDiagram,chapter:ui.chapter,selected:ui.selected,map,inspector:ui.inspector,
-    left:overview.left,top:overview.top,zoom:overview.zoom,lore:overview.showLore,path:overview.path,loreId:overview.loreId,loreScene:overview.loreScene};
+    left:overview.left,top:overview.top,zoom:overview.zoom,lore:overview.showLore,path:overview.path,loreId:overview.loreId,loreScene:overview.loreScene,origin:overview.originByChapter.get(ui.chapter)};
   try {sessionStorage.setItem(placeKey(),JSON.stringify(place));} catch { /* The editor also works without tab storage. */ }
 }
 function resumePlace() {
@@ -2496,6 +2808,7 @@ function resumePlace() {
   if(Number.isFinite(place.left))overview.left=place.left;
   if(Number.isFinite(place.top))overview.top=place.top;
   if(typeof place.lore==='boolean')overview.showLore=place.lore;
+  if(typeof place.origin==='string')overview.originByChapter.set(ui.chapter,place.origin);
   if(project().lore.some(l=>l.id===place.loreId)){overview.loreId=place.loreId;overview.loreScene=place.loreScene;}
   if(Array.isArray(place.path)&&place.path.every(s=>typeof s?.node==='string'&&(s.via===null||typeof s.via==='string')))overview.path=place.path;
   const m=place.map, restore=ui.page==='map'&&m&&Number.isFinite(m.x)&&Number.isFinite(m.y)&&m.scale>=.17&&m.scale<=2.3;
@@ -2517,14 +2830,16 @@ function openExampleRoutes() {
 function showProjects() {
   modal('Мои проекты',`<div class="modal-body project-list">${studio.projects.map(p=>`<button class="project-option" data-action="activate-project" data-id="${idAttr(p.id)}"><span class="project-thumb ${p.artwork?'has-art':''}">${p.artwork?'':icon('book',22)}</span><span><strong>${esc(p.title)}</strong><small>${countWords(p.chapters.length,['глава','главы','глав'])} · ${nodeCount(p.nodes.length)}</small></span>${p.id===studio.active?icon('check',18):icon('chevron-right',15)}</button>`).join('')}<button class="text-action" data-action="example-routes">${icon('branch',15)}Пример с последствиями</button></div><div class="form-footer"><button class="btn subtle" data-action="import">${icon('upload',15)}Из файла</button><button class="btn primary" data-action="new-project">${icon('plus',16)}Новый проект</button></div>`);
 }
-function openProjectForm(isNew) {
+function openProjectForm(isNew,rename=false) {
   const p=isNew?{title:'',genre:''}:project();
-  modal(isNew?'Новый проект':'Параметры проекта',`<form id="project-form"><div class="modal-body"><label class="field"><span>Название новеллы</span><input data-first name="title" required maxlength="160" placeholder="Название вашей истории" value="${esc(p.title)}"></label><label class="field"><span>Жанр</span><input name="genre" maxlength="100" placeholder="Например, городское фэнтези" value="${esc(p.genre)}"></label></div>${formFooter(isNew?'Создать проект':'Сохранить')}</form>`);
+  const genre=rename?'':`<label class="field"><span>Жанр</span><input name="genre" maxlength="100" placeholder="Например, городское фэнтези" value="${esc(p.genre)}"></label>`;
+  modal(isNew?'Новый проект':rename?'Переименовать проект':'Параметры проекта',`<form id="project-form"><div class="modal-body"><label class="field"><span>Название новеллы</span><input data-first name="title" required maxlength="160" placeholder="Название вашей истории" value="${esc(p.title)}"></label>${genre}</div>${formFooter(isNew?'Создать проект':'Сохранить')}</form>`);
+  if(rename)dialog.querySelector('[name="title"]').select();
   modalContext={isNew};
 }
-function nodeOptions(selected='',includeNone=false) {
+function nodeOptions(selected='',includeNone=false,accept=()=>true) {
   return (includeNone?'<option value="">Самостоятельный узел</option>':'')+project().chapters.map((c,i)=>{
-    const nodes=project().nodes.filter(n=>n.chapter===c.id);
+    const nodes=project().nodes.filter(n=>n.chapter===c.id&&accept(n));
     return !nodes.length?'':`<optgroup label="Глава ${i+1} · ${esc(c.title)}">${nodes.map(n=>`<option value="${idAttr(n.id)}" ${n.id===selected?'selected':''}>#${pad(n.no)} · ${esc(n.title)}</option>`).join('')}</optgroup>`;
   }).join('');
 }
@@ -2534,8 +2849,12 @@ function openNodeForm(source=ui.selected,point=null,initialType='scene') {
   modalContext={point};
 }
 function openChapterForm(isNew,source='') {
-  const entry=isNew&&project().nodes.length?`<label class="field"><span>Продолжить после узла</span><select name="source"><option value="">Начать отдельную главу</option>${nodeOptions(source)}</select></label><label class="field" id="chapter-entry" ${source?'':'hidden'}><span>Первая сцена новой главы</span><input name="entryTitle" maxlength="240" placeholder="По названию главы"></label>`:'';
-  modal(isNew?'Новая глава':'Название главы',`<form id="chapter-form"><div class="modal-body"><label class="field"><span>Название</span><input name="title" data-first required maxlength="160" value="${isNew?'':esc(chapterById(ui.chapter).title)}" placeholder="Название главы"></label>${entry}</div>${formFooter(isNew?'Создать главу':'Сохранить')}</form>`);
+  const endings=isNew?entryFields(null,source):'';
+  const regular=source&&nodeById(source)?.type!=='ending';
+  const options=nodeOptions(source,false,n=>!endings||n.type!=='ending');
+  let entry=isNew&&options?`<label class="field"><span>Продолжить после узла</span><select name="source"><option value="">${endings?'Выбрать сцену':'Начать отдельную главу'}</option>${options}</select></label><label class="field" id="chapter-entry" ${regular?'':'hidden'}><span>Первая сцена новой главы</span><input name="entryTitle" maxlength="240" placeholder="По названию главы"></label>`:'';
+  if(endings&&entry)entry=`<details class="other-start" ${regular?'open':''}><summary>Продолжить после другой сцены</summary>${entry}</details>`;
+  modal(isNew?'Новая глава':'Название главы',`<form id="chapter-form"><div class="modal-body"><label class="field"><span>Название</span><input name="title" data-first required maxlength="160" value="${isNew?'':esc(chapterById(ui.chapter).title)}" placeholder="Название главы"></label>${endings?'<h3 class="starts-title">Какие финалы продолжить?</h3>'+endings:''}${entry}</div>${formFooter(isNew?'Создать главу':'Сохранить')}</form>`,endings?'starts-modal':'');
   modalContext={isNew};
 }
 function openEdgeForm(source=ui.selected,target='',edge=null) {
@@ -2655,6 +2974,10 @@ function handleAction(action,button,e) {
     case 'projects': showProjects();break;
     case 'new-project': openProjectForm(true);break;
     case 'project-settings': openProjectForm(false);break;
+    case 'rename-project': openProjectForm(false,true);break;
+    case 'manage-origins': openChapterStarts(button.dataset.chapter,button.dataset.source);break;
+    case 'focus-origin': focusChapterOrigin(button.dataset.chapter,id);break;
+    case 'all-origins': overview.originByChapter.delete(ui.chapter);renderAll();byId('chapter-starts').querySelector('.all-origins')?.focus();break;
     case 'activate-project': activateProject(id);break;
     case 'export': downloadProject();break;
     case 'import': byId('import-file').click();break;
@@ -2673,6 +2996,12 @@ function handleAction(action,button,e) {
     case 'chapter': setChapter(id);break;
     case 'add-chapter': openChapterForm(true);break;
     case 'continue-chapter': openChapterForm(true,id);break;
+    case 'continue-ending': {
+      const chapters=project().chapters, later=chapters.slice(chapters.findIndex(c=>c.id===nodeById(id).chapter)+1);
+      if(!later.length){openChapterForm(true,id);break;}
+      const items=later.map(c=>menuItem('manage-origins','layers',chapterName(c.id),`data-chapter="${idAttr(c.id)}" data-source="${idAttr(id)}"`));
+      showMenu(button,items.join('')+'<hr>'+menuItem('continue-chapter','plus','Создать главу',`data-id="${idAttr(id)}"`));break;
+    }
     case 'rename-chapter': openChapterForm(false);break;
     case 'add-node': openAddPalette(button);break;
     case 'detailed-node': openNodeForm(null,pendingInsert?.spot);break;
@@ -2733,7 +3062,7 @@ function handleAction(action,button,e) {
 document.addEventListener('click',e=>{
   const button=e.target.closest('[data-action]'); if(!button||button.disabled)return;
   const action=button.dataset.action;
-  if (!['file-menu','chapters','node-type','node-options','other-chapters','open-palette'].includes(action)) dismissMenu();
+  if (!['file-menu','chapters','node-type','node-options','other-chapters','open-palette','continue-ending'].includes(action)) dismissMenu();
   handleAction(action,button,e);
 });
 document.addEventListener('pointerdown',e=>{
@@ -2749,6 +3078,7 @@ document.addEventListener('change',e=>{
   }
   if(e.target.id==='timeline-chapter')scrollToTimelineChapter(e.target.value);
   if(e.target.id==='appearance-scene')selectAppearance(e.target.value);
+  if(e.target.matches('.entry-target'))e.target.closest('.entry-row').querySelector('.entry-name').hidden=e.target.value!=='new';
   if(e.target.matches('.rule-test')) {
     const kind=e.target.value.split('-')[0], ref=e.target.closest('.rule-row').querySelector('.rule-ref');
     const previous=ref.value;
@@ -2771,6 +3101,7 @@ document.addEventListener('input',e=>{
   const n=nodeById(el.dataset.id);if(!n)return;
   if(!fieldSnapshot||fieldSnapshot.el!==el||!fieldSnapshot.saved){remember();fieldSnapshot={el,saved:true};}
   n[el.dataset.edit]=el.value;persist();
+  if(el.dataset.edit==='title')refreshEntryNames(n);
   const card=boxFor(n);
   if(card){card.querySelector('h3').textContent=n.title||'Без названия';card.setAttribute('aria-label',NODE_TYPES[n.type].name+' '+n.title);const summary=card.querySelector('.node-summary');if(summary)summary.textContent=n.description;}
 });
@@ -2784,19 +3115,36 @@ dialog.addEventListener('submit',e=>{
     case 'choice-form': saveWrittenChoice(form,ctx);break;
     case 'project-form': {
       if(ctx.isNew){const p=blankProject(value('title'),value('genre'));studio.projects.push(p);activateProject(p.id);toast('Новый проект создан');}
-      else{changeProject(p=>{p.title=value('title');p.genre=value('genre');});closeModal();renderAll();}break;
+      else{
+        const title=value('title'),genre=data.has('genre')?value('genre'):project().genre;
+        if(title!==project().title||genre!==project().genre)changeProject(p=>{p.title=title;p.genre=genre;});
+        closeModal();renderAll();
+      }break;
     }
     case 'chapter-form': {
       const c=ctx.isNew?{id:uid(),title:value('title'),start:null}:chapterById(ui.chapter);
+      const changes=entryChanges(form);
       changeProject(p=>{
         if(!ctx.isNew){c.title=value('title');return;}
         p.chapters.push(c);
+        applyEntryChanges(p,c,changes);
         const source=value('source');
         if(source){
-          const entry=makeNode(p,c.id,'scene',value('entryTitle')||c.title,{x:0,y:0});
-          p.nodes.push(entry); c.start=entry.id; p.edges.push(makeEdge(source,entry.id));
+          const entry=createEntryScene(p,c,value('entryTitle')||c.title);
+          p.edges.push(makeEdge(source,entry.id));
         }
       });closeModal();setChapter(c.id);break;
+    }
+    case 'starts-form': {
+      const changes=entryChanges(form), chapter=chapterById(ctx.chapter);
+      if(changes.length&&chapter)changeProject(p=>applyEntryChanges(p,chapter,changes));
+      closeModal();
+      if(ctx.source&&chapter&&ui.chapter!==chapter.id)setChapter(chapter.id);
+      else renderAll(changes.some(item=>item.value==='new'));
+      const focus=ctx.source||(changes.length===1&&changes[0].value?changes[0].source:null);
+      if(focus&&chapter)focusChapterOrigin(chapter.id,focus);
+      if(changes.length)toast('Начала главы сохранены');
+      break;
     }
     case 'node-form': {
       const p=project(),source=nodeById(value('source')), at=freeSpot(source?.chapter===ui.chapter?source:null,ctx.point);
