@@ -7,9 +7,11 @@
   <meta name="description" content="Развилка — рабочее пространство для карты сюжета, лора и диалогов визуальной новеллы.">
   <title>Развилка — карта сюжета</title>
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=7">
+  <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="style.css?v=8">
   <script src="icons.js?v=5" defer></script>
-  <script src="model.js?v=5" defer></script>
+  <script src="format.js?v=8" defer></script>
+  <script src="model.js?v=8" defer></script>
   <script src="map.js?v=7" defer></script>
   <script src="connections.js?v=7" defer></script>
   <script src="story.js?v=7" defer></script>
@@ -17,7 +19,9 @@
   <script src="timeline.js?v=7" defer></script>
   <script src="chapters.js?v=7" defer></script>
   <script src="writer.js?v=5" defer></script>
-  <script src="app.js?v=7" defer></script>
+  <script src="room-merge.js?v=8" defer></script>
+  <script src="sharing.js?v=8" defer></script>
+  <script src="app.js?v=8" defer></script>
 </head>
 <body>
   <div class="studio">
@@ -28,7 +32,7 @@
     </header>
     <section id="project-cover" class="project-cover" aria-label="Текущий проект">
       <div class="cover-inner"><div class="project-links"><button class="projects-link" data-action="projects"><span data-icon="folder"></span>Мои проекты<span data-icon="chevron-right"></span></button><button class="start-own" data-action="new-project" id="start-own" hidden><span data-icon="plus"></span>Новая история</button></div><h1><button class="project-rename" data-action="rename-project" title="Переименовать проект"><span id="project-title"></span><span class="rename-pencil" data-icon="edit"></span></button></h1><div id="project-meta" class="project-meta"></div></div>
-      <button class="read-button" data-action="play"><span data-icon="play"></span><span>Пройти историю</span></button>
+      <div class="cover-actions"><button class="share-button" id="share-button" data-action="share-project" aria-haspopup="dialog"><span data-icon="user"></span><span class="share-label">Пригласить</span></button><button class="read-button" data-action="play"><span data-icon="play"></span><span>Пройти историю</span></button></div>
     </section>
     <main class="workbench"><div class="workbar" id="workbar"></div><section id="chapter-starts" class="chapter-starts" aria-label="Начала главы" hidden></section><div id="workspace" class="workspace"></div></main>
     <footer id="statusbar" class="statusbar"></footer>

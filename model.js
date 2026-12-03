@@ -1,17 +1,4 @@
-const NODE_TYPES = {
-  scene: { name: 'Сцена', color: '#b6a2f3', icon: 'scene' },
-  choice: { name: 'Выбор', color: '#dfb37b', icon: 'choice' },
-  dialogue: { name: 'Диалог', color: '#80caba', icon: 'dialogue' },
-  ending: { name: 'Финал', color: '#e49ba8', icon: 'ending' }
-};
-const LORE_KINDS = {
-  person: { name: 'Персонаж', plural: 'Персонажи', icon: 'user' },
-  location: { name: 'Локация', plural: 'Локации', icon: 'pin' },
-  object: { name: 'Предмет', plural: 'Предметы', icon: 'box' },
-  event: { name: 'Событие', plural: 'События', icon: 'spark' }
-};
 const STORAGE_KEY = 'razvilka.studio.v1';
-const uid = () => globalThis.crypto?.randomUUID?.() || 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2);
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]));
 const pad = n => String(n).padStart(2, '0');
 function countWords(n, forms) {
@@ -74,7 +61,6 @@ function firstContactExample() {
     ]
   });
 }
-const SIDES = ['right','bottom','left','top'];
 function seedProject() {
   const p=firstContactExample(), station='station-chapter';
   p.chapters.push({id:station,title:'За дверью станции',start:'station-door'});
@@ -115,51 +101,6 @@ function transitionOpen(edge,memory) {
   if (!rules.length) return true;
   return edge.ruleMode==='any' ? rules.some(r=>ruleMet(r,memory)) : rules.every(r=>ruleMet(r,memory));
 }
-function validateProject(input) {
-  if (!input || typeof input.title !== 'string' || !Array.isArray(input.chapters) || !input.chapters.length
-      || !Array.isArray(input.nodes) || !Array.isArray(input.edges) || !Array.isArray(input.lore)) throw new Error('Нужен файл проекта Развилки.');
-  const unique = list => {
-    if (list.some(item => !item || typeof item.id !== 'string' || !item.id) || new Set(list.map(item => item.id)).size !== list.length) throw new Error('В файле повреждены идентификаторы записей.');
-  };
-  [input.chapters, input.nodes, input.edges, input.lore].forEach(unique);
-  const string = value => typeof value === 'string' ? value : '';
-  const safe = {
-    id: string(input.id) || uid(), title: input.title.trim() || 'Без названия', genre: string(input.genre), artwork: input.artwork === true,
-    chapters: input.chapters.map(c => ({ id:c.id, title:string(c.title) || 'Глава', start:string(c.start) || null })),
-    lore: input.lore.map(l => ({ id:l.id, kind:Object.hasOwn(LORE_KINDS,l.kind) ? l.kind : 'event', title:string(l.title) || 'Запись', description:string(l.description) }))
-  };
-  const chapterIds = new Set(safe.chapters.map(c => c.id)), loreIds = new Set(safe.lore.map(l => l.id));
-  safe.nodes = input.nodes.map((n,i) => {
-    if (!chapterIds.has(n.chapter) || !Object.hasOwn(NODE_TYPES,n.type) || !Number.isFinite(n.x) || !Number.isFinite(n.y)) throw new Error('В файле есть повреждённый узел.');
-    const lines = Array.isArray(n.lines) ? n.lines : [];
-    unique(lines);
-    return { id:n.id, no:Number.isSafeInteger(n.no) && n.no > 0 ? n.no : i+1, chapter:n.chapter, type:n.type,
-      title:string(n.title) || 'Без названия', description:string(n.description), x:n.x, y:n.y, art:n.art === 'radio' ? 'radio' : '',
-      important:n.important === true,
-      mobile:Number.isFinite(n.mobile?.x) && Number.isFinite(n.mobile?.y) ? {x:n.mobile.x,y:n.mobile.y} : null,
-      lore:Array.isArray(n.lore) ? [...new Set(n.lore.filter(id => loreIds.has(id)))] : [],
-      lines:lines.map(l => ({ id:l.id, speaker:string(l.speaker), text:string(l.text) })) };
-  });
-  const nodeIds = new Set(safe.nodes.map(n => n.id));
-  safe.edges = input.edges.map(e => {
-    if (!nodeIds.has(e.from) || !nodeIds.has(e.to)) throw new Error('В файле есть связь с отсутствующим узлом.');
-    const rules=Array.isArray(e.rules)?e.rules.map(r=>({
-      kind:r?.kind==='node'?'node':'edge',ref:string(r?.ref),seen:r?.seen!==false
-    })):[];
-    const edge={id:e.id,from:e.from,to:e.to,label:string(e.label),rules,ruleMode:e.ruleMode==='any'?'any':'all'};
-    if(e.ports) {
-      const ports={};
-      for(const layout of ['wide','narrow']){
-        const pair=e.ports[layout];
-        if(Array.isArray(pair)&&pair.length===2&&pair.every(side=>SIDES.includes(side)))ports[layout]=pair;
-      }
-      if(Object.keys(ports).length)edge.ports=ports;
-    }
-    return edge;
-  });
-  safe.chapters.forEach(c => { if (!safe.nodes.some(n => n.id === c.start && n.chapter === c.id)) c.start = safe.nodes.find(n => n.chapter === c.id)?.id || null; });
-  return safe;
-}
 function readStudio() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -168,10 +109,15 @@ function readStudio() {
       const projects = data.projects.map(validateProject);
       const oldDemo=projects.find(p=>p.id==='quiet-air' && p.chapters.length===1);
       if(oldDemo && JSON.stringify(oldDemo)===JSON.stringify(firstContactExample())) projects[projects.indexOf(oldDemo)]=seedProject();
-      if (projects.length) return { version:1, projects, active:projects.some(p => p.id === data.active) ? data.active : projects[0].id };
+      const rooms=Object.create(null);
+      for(const p of projects){
+        const link=data.rooms?.[p.id];
+        if(link&&typeof link.room==='string'&&typeof link.key==='string'&&Number.isSafeInteger(link.revision)&&link.base?.chapters)rooms[p.id]=link;
+      }
+      if (projects.length) return { version:1, projects, rooms, active:projects.some(p => p.id === data.active) ? data.active : projects[0].id };
     }
   } catch { /* A locally disabled storage area still permits in-memory editing and export. */ }
-  return { version:1, projects:[seedProject()], active:'quiet-air' };
+  return { version:1, projects:[seedProject()], rooms:Object.create(null), active:'quiet-air' };
 }
 let studio = readStudio();
 const project = () => studio.projects.find(p => p.id === studio.active);
@@ -183,8 +129,26 @@ const ui = {
 };
 const camera = { x:0, y:0, scale:1 };
 let past = [], future = [], storageOK = true;
-function persist() {
-  try { localStorage.setItem(STORAGE_KEY,JSON.stringify(studio)); storageOK = true; }
+function persist(notify=true,changedId=studio.active) {
+  try {
+    let output=studio;
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      let disk;try{disk=JSON.parse(raw);}catch{}
+      if(Array.isArray(disk?.projects)){
+        // A tab editing one novel must not roll back a different novel.
+        const projects=new Map(disk.projects.map(p=>[p.id,p]));
+        const rooms=Object.assign(Object.create(null),disk.rooms);
+        for(const p of studio.projects){
+          if(p.id!==changedId&&projects.has(p.id))continue;
+          projects.set(p.id,p);
+          if(studio.rooms[p.id])rooms[p.id]=studio.rooms[p.id];else delete rooms[p.id];
+        }
+        output={...studio,projects:[...projects.values()],rooms};
+      }
+    }
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(output)); storageOK=true;
+  }
   catch { storageOK = false; }
   const flag = document.getElementById('save-state');
   if (flag) {
@@ -192,6 +156,7 @@ function persist() {
     flag.classList.toggle('failed',!storageOK);
     flag.title = storageOK ? 'Изменения сохранены в этом браузере' : 'Хранилище недоступно. Скачайте проект в меню «Файл».';
   }
+  if(notify)roomEdited();
 }
 function remember(snapshot = JSON.stringify(project())) {
   past.push(snapshot);

@@ -7,7 +7,8 @@
   <meta name="description" content="Развилка — рабочее пространство для карты сюжета, лора и диалогов визуальной новеллы.">
   <title>Развилка — карта сюжета</title>
   <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iMTEiIGZpbGw9IiNjM2FmZmYiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiMyNzIwMzMiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xMiAyN1YxM20wIDljOSAwIDE1LTMgMTUtMTAiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIyLjgiIGZpbGw9IiNjM2FmZmYiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjI4IiByPSIyLjgiIGZpbGw9IiNjM2FmZmYiLz48Y2lyY2xlIGN4PSIyNyIgY3k9IjExIiByPSIyLjgiIGZpbGw9IiNjM2FmZmYiLz48L2c+PC9zdmc+Cg==" type="image/svg+xml">
-  <style>
+  <meta name="referrer" content="no-referrer">
+<style>
 :root {
   color-scheme: dark;
   --bg:#141519; --panel:#1c1d23; --surface:#222329; --line:#32333b; --line-soft:#2a2b32;
@@ -707,6 +708,33 @@ kbd {font:11px var(--mono);color:#dfd8ed;background:#33313b;border:1px solid #49
 }
 @media(max-width:620px) {.node-card {--origin-handle:33px}}
 
+.cover-inner {min-width:0}
+.cover-actions {display:flex;align-items:center;align-self:flex-end;flex:none;gap:8px;margin:0 0 20px 10px}
+.cover-actions .read-button {margin:0;align-self:auto}
+.share-button {display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:8px 12px;border:1px solid #bdb1d4;border-radius:7px;color:#f5edff;background:#3a304bea;white-space:nowrap;font-size:14px;font-weight:600}
+.share-button:hover {background:#4b3b62}.share-button.shared {color:#bde8d7;border-color:#789f90;background:#263a33ed}
+.share-button.attention {color:#f4d0a6;border-color:#b1916e;background:#3a3028}
+.sharing-modal {width:min(490px,calc(100% - 24px))}
+.sharing-modal .modal-body>p {font-size:15px;line-height:1.55;margin:5px 0 15px}
+.sharing-modal .room-project {display:flex;align-items:center;gap:8px;color:#e5d7fa;font-weight:650;overflow-wrap:anywhere}
+.sharing-modal .btn {text-decoration:none}.sharing-modal .invite-url {width:100%;font-size:14px}
+.sharing-modal .room-name {margin-top:17px}.sharing-modal .room-status {color:#c8bfd1;font-size:13px;margin:10px 0}
+.sharing-modal .room-status:empty {display:none}.sharing-modal h3 {font-size:15px;margin:14px 0 8px}
+.room-peers {display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0}
+.room-peers li {display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #4d554f;border-radius:6px;background:#28332f;color:#c7e9db;font-size:13px;overflow-wrap:anywhere;max-width:100%}
+.room-conflict {min-width:0;margin:12px 0;padding:10px;border:1px solid #514759;border-radius:7px}
+.room-conflict legend {padding:0 4px;color:#e1cee9;font-weight:600}
+.room-conflict label {display:flex;gap:8px;padding:6px 0;align-items:flex-start}
+.room-conflict input[type=radio] {flex:none;margin:3px 0;height:auto;accent-color:var(--accent)}
+.room-conflict label>span {display:grid;gap:3px;white-space:pre-wrap;overflow-wrap:anywhere}
+.room-conflict label b {font-size:13px;color:#c9bdd6}
+@media(max-width:620px) {
+  .cover-actions {position:absolute;right:14px;top:12px;gap:5px;margin:0}
+  .cover-actions .read-button {position:static;margin:0;align-self:stretch}
+  .share-button {padding:6px 9px;min-height:29px}.share-label {display:none}
+  .sharing-modal .field input {font-size:16px}
+}
+
 </style>
 </head>
 <body>
@@ -718,7 +746,7 @@ kbd {font:11px var(--mono);color:#dfd8ed;background:#33313b;border:1px solid #49
     </header>
     <section id="project-cover" class="project-cover" aria-label="Текущий проект">
       <div class="cover-inner"><div class="project-links"><button class="projects-link" data-action="projects"><span data-icon="folder"></span>Мои проекты<span data-icon="chevron-right"></span></button><button class="start-own" data-action="new-project" id="start-own" hidden><span data-icon="plus"></span>Новая история</button></div><h1><button class="project-rename" data-action="rename-project" title="Переименовать проект"><span id="project-title"></span><span class="rename-pencil" data-icon="edit"></span></button></h1><div id="project-meta" class="project-meta"></div></div>
-      <button class="read-button" data-action="play"><span data-icon="play"></span><span>Пройти историю</span></button>
+      <div class="cover-actions"><button class="share-button" id="share-button" data-action="share-project" aria-haspopup="dialog"><span data-icon="user"></span><span class="share-label">Пригласить</span></button><button class="read-button" data-action="play"><span data-icon="play"></span><span>Пройти историю</span></button></div>
     </section>
     <main class="workbench"><div class="workbar" id="workbar"></div><section id="chapter-starts" class="chapter-starts" aria-label="Начала главы" hidden></section><div id="workspace" class="workspace"></div></main>
     <footer id="statusbar" class="statusbar"></footer>
@@ -777,8 +805,59 @@ const LORE_KINDS = {
   object: { name: 'Предмет', plural: 'Предметы', icon: 'box' },
   event: { name: 'Событие', plural: 'События', icon: 'spark' }
 };
-const STORAGE_KEY = 'razvilka.studio.v1';
 const uid = () => globalThis.crypto?.randomUUID?.() || 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2);
+const SIDES = ['right','bottom','left','top'];
+
+function validateProject(input) {
+  if (!input || typeof input.title !== 'string' || !Array.isArray(input.chapters) || !input.chapters.length
+      || !Array.isArray(input.nodes) || !Array.isArray(input.edges) || !Array.isArray(input.lore)) throw new Error('Нужен файл проекта Развилки.');
+  const unique = list => {
+    if (list.some(item => !item || typeof item.id !== 'string' || !item.id) || new Set(list.map(item => item.id)).size !== list.length) throw new Error('В файле повреждены идентификаторы записей.');
+  };
+  [input.chapters, input.nodes, input.edges, input.lore].forEach(unique);
+  const string = value => typeof value === 'string' ? value : '';
+  const safe = {
+    id: string(input.id) || uid(), title: input.title.trim() || 'Без названия', genre: string(input.genre), artwork: input.artwork === true,
+    chapters: input.chapters.map(c => ({ id:c.id, title:string(c.title) || 'Глава', start:string(c.start) || null })),
+    lore: input.lore.map(l => ({ id:l.id, kind:Object.hasOwn(LORE_KINDS,l.kind) ? l.kind : 'event', title:string(l.title) || 'Запись', description:string(l.description) }))
+  };
+  const chapterIds = new Set(safe.chapters.map(c => c.id)), loreIds = new Set(safe.lore.map(l => l.id));
+  safe.nodes = input.nodes.map((n,i) => {
+    if (!chapterIds.has(n.chapter) || !Object.hasOwn(NODE_TYPES,n.type) || !Number.isFinite(n.x) || !Number.isFinite(n.y)) throw new Error('В файле есть повреждённый узел.');
+    const lines = Array.isArray(n.lines) ? n.lines : [];
+    unique(lines);
+    return { id:n.id, no:Number.isSafeInteger(n.no) && n.no > 0 ? n.no : i+1, chapter:n.chapter, type:n.type,
+      title:string(n.title) || 'Без названия', description:string(n.description), x:n.x, y:n.y, art:n.art === 'radio' ? 'radio' : '',
+      important:n.important === true,
+      mobile:Number.isFinite(n.mobile?.x) && Number.isFinite(n.mobile?.y) ? {x:n.mobile.x,y:n.mobile.y} : null,
+      lore:Array.isArray(n.lore) ? [...new Set(n.lore.filter(id => loreIds.has(id)))] : [],
+      lines:lines.map(l => ({ id:l.id, speaker:string(l.speaker), text:string(l.text) })) };
+  });
+  const nodeChapters=new Map(), firstNode=new Map();
+  for(const n of safe.nodes){nodeChapters.set(n.id,n.chapter);if(!firstNode.has(n.chapter))firstNode.set(n.chapter,n.id);}
+  safe.edges = input.edges.map(e => {
+    if (!nodeChapters.has(e.from) || !nodeChapters.has(e.to)) throw new Error('В файле есть связь с отсутствующим узлом.');
+    const rules=Array.isArray(e.rules)?e.rules.map(r=>({
+      kind:r?.kind==='node'?'node':'edge',ref:string(r?.ref),seen:r?.seen!==false
+    })):[];
+    const edge={id:e.id,from:e.from,to:e.to,label:string(e.label),rules,ruleMode:e.ruleMode==='any'?'any':'all'};
+    if(e.ports) {
+      const ports={};
+      for(const layout of ['wide','narrow']){
+        const pair=e.ports[layout];
+        if(Array.isArray(pair)&&pair.length===2&&pair.every(side=>SIDES.includes(side)))ports[layout]=pair;
+      }
+      if(Object.keys(ports).length)edge.ports=ports;
+    }
+    return edge;
+  });
+  safe.chapters.forEach(c => {if(nodeChapters.get(c.start)!==c.id)c.start=firstNode.get(c.id)||null;});
+  return safe;
+}
+
+</script>
+<script>
+const STORAGE_KEY = 'razvilka.studio.v1';
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]));
 const pad = n => String(n).padStart(2, '0');
 function countWords(n, forms) {
@@ -841,7 +920,6 @@ function firstContactExample() {
     ]
   });
 }
-const SIDES = ['right','bottom','left','top'];
 function seedProject() {
   const p=firstContactExample(), station='station-chapter';
   p.chapters.push({id:station,title:'За дверью станции',start:'station-door'});
@@ -882,51 +960,6 @@ function transitionOpen(edge,memory) {
   if (!rules.length) return true;
   return edge.ruleMode==='any' ? rules.some(r=>ruleMet(r,memory)) : rules.every(r=>ruleMet(r,memory));
 }
-function validateProject(input) {
-  if (!input || typeof input.title !== 'string' || !Array.isArray(input.chapters) || !input.chapters.length
-      || !Array.isArray(input.nodes) || !Array.isArray(input.edges) || !Array.isArray(input.lore)) throw new Error('Нужен файл проекта Развилки.');
-  const unique = list => {
-    if (list.some(item => !item || typeof item.id !== 'string' || !item.id) || new Set(list.map(item => item.id)).size !== list.length) throw new Error('В файле повреждены идентификаторы записей.');
-  };
-  [input.chapters, input.nodes, input.edges, input.lore].forEach(unique);
-  const string = value => typeof value === 'string' ? value : '';
-  const safe = {
-    id: string(input.id) || uid(), title: input.title.trim() || 'Без названия', genre: string(input.genre), artwork: input.artwork === true,
-    chapters: input.chapters.map(c => ({ id:c.id, title:string(c.title) || 'Глава', start:string(c.start) || null })),
-    lore: input.lore.map(l => ({ id:l.id, kind:Object.hasOwn(LORE_KINDS,l.kind) ? l.kind : 'event', title:string(l.title) || 'Запись', description:string(l.description) }))
-  };
-  const chapterIds = new Set(safe.chapters.map(c => c.id)), loreIds = new Set(safe.lore.map(l => l.id));
-  safe.nodes = input.nodes.map((n,i) => {
-    if (!chapterIds.has(n.chapter) || !Object.hasOwn(NODE_TYPES,n.type) || !Number.isFinite(n.x) || !Number.isFinite(n.y)) throw new Error('В файле есть повреждённый узел.');
-    const lines = Array.isArray(n.lines) ? n.lines : [];
-    unique(lines);
-    return { id:n.id, no:Number.isSafeInteger(n.no) && n.no > 0 ? n.no : i+1, chapter:n.chapter, type:n.type,
-      title:string(n.title) || 'Без названия', description:string(n.description), x:n.x, y:n.y, art:n.art === 'radio' ? 'radio' : '',
-      important:n.important === true,
-      mobile:Number.isFinite(n.mobile?.x) && Number.isFinite(n.mobile?.y) ? {x:n.mobile.x,y:n.mobile.y} : null,
-      lore:Array.isArray(n.lore) ? [...new Set(n.lore.filter(id => loreIds.has(id)))] : [],
-      lines:lines.map(l => ({ id:l.id, speaker:string(l.speaker), text:string(l.text) })) };
-  });
-  const nodeIds = new Set(safe.nodes.map(n => n.id));
-  safe.edges = input.edges.map(e => {
-    if (!nodeIds.has(e.from) || !nodeIds.has(e.to)) throw new Error('В файле есть связь с отсутствующим узлом.');
-    const rules=Array.isArray(e.rules)?e.rules.map(r=>({
-      kind:r?.kind==='node'?'node':'edge',ref:string(r?.ref),seen:r?.seen!==false
-    })):[];
-    const edge={id:e.id,from:e.from,to:e.to,label:string(e.label),rules,ruleMode:e.ruleMode==='any'?'any':'all'};
-    if(e.ports) {
-      const ports={};
-      for(const layout of ['wide','narrow']){
-        const pair=e.ports[layout];
-        if(Array.isArray(pair)&&pair.length===2&&pair.every(side=>SIDES.includes(side)))ports[layout]=pair;
-      }
-      if(Object.keys(ports).length)edge.ports=ports;
-    }
-    return edge;
-  });
-  safe.chapters.forEach(c => { if (!safe.nodes.some(n => n.id === c.start && n.chapter === c.id)) c.start = safe.nodes.find(n => n.chapter === c.id)?.id || null; });
-  return safe;
-}
 function readStudio() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -935,10 +968,15 @@ function readStudio() {
       const projects = data.projects.map(validateProject);
       const oldDemo=projects.find(p=>p.id==='quiet-air' && p.chapters.length===1);
       if(oldDemo && JSON.stringify(oldDemo)===JSON.stringify(firstContactExample())) projects[projects.indexOf(oldDemo)]=seedProject();
-      if (projects.length) return { version:1, projects, active:projects.some(p => p.id === data.active) ? data.active : projects[0].id };
+      const rooms=Object.create(null);
+      for(const p of projects){
+        const link=data.rooms?.[p.id];
+        if(link&&typeof link.room==='string'&&typeof link.key==='string'&&Number.isSafeInteger(link.revision)&&link.base?.chapters)rooms[p.id]=link;
+      }
+      if (projects.length) return { version:1, projects, rooms, active:projects.some(p => p.id === data.active) ? data.active : projects[0].id };
     }
   } catch { /* A locally disabled storage area still permits in-memory editing and export. */ }
-  return { version:1, projects:[seedProject()], active:'quiet-air' };
+  return { version:1, projects:[seedProject()], rooms:Object.create(null), active:'quiet-air' };
 }
 let studio = readStudio();
 const project = () => studio.projects.find(p => p.id === studio.active);
@@ -950,8 +988,26 @@ const ui = {
 };
 const camera = { x:0, y:0, scale:1 };
 let past = [], future = [], storageOK = true;
-function persist() {
-  try { localStorage.setItem(STORAGE_KEY,JSON.stringify(studio)); storageOK = true; }
+function persist(notify=true,changedId=studio.active) {
+  try {
+    let output=studio;
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      let disk;try{disk=JSON.parse(raw);}catch{}
+      if(Array.isArray(disk?.projects)){
+        // A tab editing one novel must not roll back a different novel.
+        const projects=new Map(disk.projects.map(p=>[p.id,p]));
+        const rooms=Object.assign(Object.create(null),disk.rooms);
+        for(const p of studio.projects){
+          if(p.id!==changedId&&projects.has(p.id))continue;
+          projects.set(p.id,p);
+          if(studio.rooms[p.id])rooms[p.id]=studio.rooms[p.id];else delete rooms[p.id];
+        }
+        output={...studio,projects:[...projects.values()],rooms};
+      }
+    }
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(output)); storageOK=true;
+  }
   catch { storageOK = false; }
   const flag = document.getElementById('save-state');
   if (flag) {
@@ -959,6 +1015,7 @@ function persist() {
     flag.classList.toggle('failed',!storageOK);
     flag.title = storageOK ? 'Изменения сохранены в этом браузере' : 'Хранилище недоступно. Скачайте проект в меню «Файл».';
   }
+  if(notify)roomEdited();
 }
 function remember(snapshot = JSON.stringify(project())) {
   past.push(snapshot);
@@ -2636,6 +2693,449 @@ function saveWrittenChoice(form,ctx) {
 
 </script>
 <script>
+function roomDocument(p) {
+  return validateProject({...p,id:'shared-story'});
+}
+const sameVersion = (left,right) => JSON.stringify(left) === JSON.stringify(right);
+
+function mergeRoomText(base, local, remote) {
+  function edit(next) {
+    let first=0, end=base.length, tail=next.length;
+    while(first<end && first<tail && base[first]===next[first])first++;
+    while(end>first && tail>first && base[end-1]===next[tail-1]){end--;tail--;}
+    return {first,end,value:next.slice(first,tail)};
+  }
+  const [a,b]=[edit(local),edit(remote)].sort((x,y)=>x.first-y.first);
+  if(a.first===b.first || a.end>b.first)return undefined;
+  return base.slice(0,a.first)+a.value+base.slice(a.end,b.first)+b.value+base.slice(b.end);
+}
+
+// Each browser compares its local draft with the exact revision it last saw.
+// Stable IDs let separate scenes, edges and dialogue lines merge independently.
+function mergeRoomProjects(base, local, remote, decisions={}) {
+  const graphKey=JSON.stringify(['$graph']);
+  if(Object.hasOwn(decisions,graphKey))return {project:roomDocument(decisions[graphKey]==='mine'?local:remote),conflicts:[]};
+  const conflicts=[];
+  function conflict(path, mine, theirs) {
+    const key=JSON.stringify(path);
+    if(!Object.hasOwn(decisions,key))conflicts.push({key,path,mine,theirs});
+    return decisions[key]==='mine'?mine:theirs;
+  }
+  function field(path,b,l,r) {
+    if(sameVersion(l,r)||sameVersion(l,b))return r;
+    if(sameVersion(r,b))return l;
+    if(l===undefined || r===undefined || b===undefined)return conflict(path,l,r);
+    const key=path.at(-1);
+    if(Array.isArray(b)&&Array.isArray(l)&&Array.isArray(r)){
+      if(path.length===1||key==='lines'){
+        const maps=[b,l,r].map(items=>new Map(items.map(item=>[item.id,item])));
+        const order=new Set([...maps[2].keys(),...maps[1].keys()]);
+        const merged=[];
+        for(const id of order){
+          const value=field([...path,id],...maps.map(m=>m.get(id)));
+          if(value!==undefined)merged.push(value);
+        }
+        return merged;
+      }
+      if(key==='lore'){
+        const before=new Set(b), mine=new Set(l), theirs=new Set(r);
+        return [...new Set([...r,...l])].filter(id=>!before.has(id)||mine.has(id)&&theirs.has(id));
+      }
+    } else if(b && l && r && [b,l,r].every(x=>typeof x==='object'&&!Array.isArray(x))){
+      const result=Object.create(null);
+      for(const name of new Set([...Object.keys(r),...Object.keys(l),...Object.keys(b)])){
+        const value=field([...path,name],b[name],l[name],r[name]);
+        if(value!==undefined)result[name]=value;
+      }
+      return result;
+    } else if(['title','genre','description','label','speaker','text'].includes(key) && [b,l,r].every(v=>typeof v==='string')){
+      const combined=mergeRoomText(b,l,r);
+      if(combined!==undefined)return combined;
+    }
+    return conflict(path,l,r);
+  }
+  let merged=field([],base,local,remote);
+  try {
+    merged=roomDocument(merged);
+  } catch {
+    // Deleting a scene while a collaborator connects a new edge to it spans
+    // multiple records. Offer two complete, valid graphs in this case.
+    conflicts.length=0;
+    merged=conflict(['$graph'],local,remote);
+  }
+  const used=new Set();
+  let next=merged.nodes.reduce((max,n)=>Math.max(max,n.no),0);
+  for(const node of merged.nodes){
+    if(used.has(node.no))node.no=++next;
+    used.add(node.no);
+  }
+  return {project:merged,conflicts};
+}
+function conflictLabel(path, local, remote) {
+  const sections={nodes:'Сцена',edges:'Переход',lore:'Лор',chapters:'Глава'};
+  const names={title:'Название',text:'Реплика',speaker:'Кто говорит',description:'Описание',label:'Подпись',start:'Начало главы',type:'Тип',rules:'Условия',ruleMode:'Сочетание условий',lore:'Связанный лор',from:'Откуда',to:'Куда',lines:'Реплики',x:'Положение по горизонтали',y:'Положение по вертикали',genre:'Жанр',mobile:'Положение на телефоне'};
+  if(path[0]==='$graph')return 'Сцены и связи проекта';
+  if(path.length<2)return names[path[0]]||'Проект';
+  const [group,id]=path;
+  const item=[...(local[group]||[]),...(remote[group]||[])].find(v=>v.id===id);
+  const title=item?.title||item?.label||sections[group]||'Запись';
+  return title+(path.length>2?' · '+(names[path.at(-1)]||names[path[2]]||'Запись'):'');
+}
+function conflictText(value) {
+  if(value===undefined)return 'Удалено';
+  if(value===null)return 'Не задано';
+  if(typeof value==='object'){
+    if(value.chapters&&value.nodes)return value.title+' · '+nodeCount(value.nodes.length)+' · '+edgeCount(value.edges.length);
+    return value.title||value.text||value.label||JSON.stringify(value);
+  }
+  return String(value)||'Пустое поле';
+}
+
+</script>
+<script>
+const onlineEditor = 'https://razvilka-story-studio.valerka-rar.chatgpt.site/';
+const roomClient = uid();
+const roomRuntime = new Map();
+const roomHttp = ['http:','https:'].includes(location.protocol);
+const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+let shareGeneration=0, invitationBusy=false, shareSetup=null;
+function roomLink(id=studio.active) {
+  return studio.rooms && Object.hasOwn(studio.rooms,id) ? studio.rooms[id] : null;
+}
+function runtimeFor(id) {
+  if(!roomRuntime.has(id))roomRuntime.set(id,{timer:0,busy:false,again:false,peers:[],pulse:0,backoff:0,retryAt:0,notice:'',phase:'ready',waiting:null,conflict:null,stopped:false});
+  return roomRuntime.get(id);
+}
+function getNickname() {
+  try {return localStorage.getItem('razvilka.author') || 'Соавтор '+roomClient.slice(0,4);}
+  catch {return 'Соавтор '+roomClient.slice(0,4);}
+}
+function requestKey() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
+}
+function editLink(link) {return location.origin+location.pathname+'#room='+link.room+'.'+link.key;}
+function roomPath(link) {return '/api/rooms/'+encodeURIComponent(link.room);}
+class ShareRequestError extends Error {
+  constructor(status,message,body) {super(message);this.status=status;this.body=body;}
+}
+async function shareFetch(path,link=null,method='GET',body) {
+  const headers={'Accept':'application/json'};
+  if(link)headers['X-Razvilka-Key']=link.key;
+  if(body)headers['Content-Type']='application/json';
+  const response=await fetch(path,{method,headers,cache:'no-store',credentials:'same-origin',referrerPolicy:'no-referrer',signal:AbortSignal.timeout?.(15000),...(body?{body:JSON.stringify(body)}:{})});
+  if(!(response.headers.get('content-type')||'').includes('application/json'))throw new ShareRequestError(response.status,'Этот адрес открывает локальную версию редактора.');
+  const result=await response.json();
+  if(!response.ok)throw new ShareRequestError(response.status,result.error||'Общая версия изменилась.',result);
+  return result;
+}
+function roomIsEditing(id) {
+  if(studio.active!==id)return false;
+  return !!dragging||!!connectorDrag||!!pendingInsert&&!menu.hidden ||
+    (dialog.open&&!byId('sharing-panel')&&!byId('room-conflicts')) ||
+    !!document.activeElement?.matches('[data-edit],.inline-title');
+}
+function roomStatus(link,r) {
+  if(r.conflict)return 'Обсудить правки';
+  if(r.stopped)return 'Доступ закрыт';
+  if(r.phase==='local')return 'Правки на устройстве';
+  if(r.phase==='waiting')return 'Есть обновление';
+  if(r.phase==='pending')return 'Сохраняем вместе…';
+  return r.peers.length?'В проекте · '+r.peers.length:'Общий проект';
+}
+function updateSharingUI() {
+  const button=byId('share-button'), link=roomLink();
+  if(!button)return;
+  const r=link?runtimeFor(studio.active):null, label=link?roomStatus(link,r):'Пригласить';
+  const caption=button.querySelector('.share-label');
+  if(caption.textContent!==label)caption.textContent=label;
+  button.classList.toggle('shared',!!link);
+  button.classList.toggle('attention',!!(r&&(r.conflict||r.stopped||r.phase==='local')));
+  button.setAttribute('aria-label',link?'Совместная работа · '+label:'Пригласить соавтора');
+  const panel=byId('sharing-panel');
+  if(!link||!panel||panel.dataset.id!==studio.active)return;
+  const status=panel.querySelector('.room-status');
+  if(status)status.textContent=r.notice||(r.phase==='pending'?'Отправляем изменения…':'Изменения синхронизированы');
+  const issue=panel.querySelector('[data-action="room-resolve"]');
+  if(issue)issue.hidden=!r.conflict;
+  const list=panel.querySelector('.room-peers');
+  if(list){
+    const peers=r.peers.filter(p=>p.client!==roomClient);
+    list.innerHTML=[{name:getNickname()+' (ты)'},...peers].map(p=>'<li>'+icon('user',14)+esc(p.name)+'</li>').join('');
+  }
+}
+function queueRoom(id,delay=0) {
+  if(!roomHttp||!roomLink(id))return;
+  const r=runtimeFor(id);
+  if(r.stopped||r.conflict)return;
+  clearTimeout(r.timer);
+  r.timer=setTimeout(()=>syncRoom(id),delay);
+}
+// A tab can be reloaded while another tab has saved its own local replica.
+// Retain the unacknowledged edits with their original base for reconciliation.
+function saveRoomDraft(id) {
+  const link=roomLink(id), p=studio.projects.find(item=>item.id===id);
+  try{
+    const key='razvilka.pending.'+id;
+    const draft=link&&p?roomDocument(p):null;
+    if(!draft||sameVersion(draft,link.base))sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key,JSON.stringify({room:link.room,revision:link.revision,base:link.base,project:draft}));
+  }catch{}
+}
+function restoreRoomDrafts() {
+  for(let i=0;i<studio.projects.length;i++){
+    const p=studio.projects[i],link=roomLink(p.id);
+    if(!link)continue;
+    try{
+      const saved=JSON.parse(sessionStorage.getItem('razvilka.pending.'+p.id));
+      if(!saved||saved.room!==link.room)continue;
+      const draft=roomDocument(saved.project), base=roomDocument(saved.base);
+      const merged=mergeRoomProjects(base,draft,roomDocument(p));
+      studio.projects[i]={...(merged.conflicts.length?draft:merged.project),id:p.id};
+      if(merged.conflicts.length||saved.revision>link.revision){link.base=base;link.revision=saved.revision;}
+    }catch{}
+  }
+}
+function roomEdited() {
+  const id=studio.active, link=roomLink(id);
+  if(!link||!roomHttp)return;
+  saveRoomDraft(id);
+  const r=runtimeFor(id);
+  if(!r.stopped&&!r.conflict){r.phase='pending';r.retryAt=0;queueRoom(id,800);}
+  updateSharingUI();
+}
+function invalidateRemoteUndo(id) {
+  if(studio.active!==id)return;
+  past=[];future=[];fieldSnapshot=null;
+}
+function saveRevision(id,link,state,document) {
+  link.base=document;link.revision=state.revision;
+  if(typeof state.owner==='boolean')link.owner=state.owner;
+  saveRoomDraft(id);persist(false,id);
+}
+function integrateRoom(id,link,state,decisions={}) {
+  const r=runtimeFor(id);
+  const pos=studio.projects.findIndex(p=>p.id===id);
+  if(pos<0||state.revision<=link.revision)return;
+  const theirs=roomDocument(state.project), mine=roomDocument(studio.projects[pos]);
+  if(roomIsEditing(id)&&!sameVersion(theirs,mine)){
+    r.waiting=state;r.phase='waiting';r.notice='Получены правки соавтора. Они появятся, когда ты закончишь редактирование.';
+    return;
+  }
+  r.waiting=null;
+  const merged=mergeRoomProjects(link.base,mine,theirs,decisions);
+  if(merged.conflicts.length){
+    r.conflict={state,items:merged.conflicts};r.phase='local';r.notice='Одно место изменилось у обоих авторов. Выбери версию для общей истории.';
+    if(studio.active===id)toast('Есть два варианта правки. Открой «Обсудить правки».');
+    return;
+  }
+  r.conflict=null;
+  const changed=!sameVersion(mine,merged.project);
+  if(changed){
+    studio.projects[pos]={...merged.project,id};
+    invalidateRemoteUndo(id);
+  }
+  saveRevision(id,link,state,theirs);
+  r.phase=sameVersion(merged.project,theirs)?'ready':'pending';r.notice='';
+  if(changed&&studio.active===id)renderAll();
+  if(r.phase==='pending')r.again=true;
+}
+async function syncRoom(id) {
+  const r=runtimeFor(id), link=roomLink(id);
+  if(!link||r.stopped||r.conflict||!roomHttp)return;
+  if(r.busy){r.again=true;return;}
+  if(r.retryAt>Date.now()){queueRoom(id,r.retryAt-Date.now());return;}
+  const alive=()=>roomLink(id)===link&&roomRuntime.get(id)===r&&!r.stopped;
+  r.busy=true;r.again=false;
+  try {
+    if(r.waiting){
+      if(roomIsEditing(id))return;
+      integrateRoom(id,link,r.waiting);
+      if(r.conflict||r.waiting)return;
+    }
+    const p=studio.projects.find(item=>item.id===id);
+    if(!p)return;
+    const sent=roomDocument(p), dirty=!sameVersion(sent,link.base);
+    if(dirty){
+      r.phase='pending';updateSharingUI();
+      let state;
+      try{state=await shareFetch(roomPath(link),link,'PUT',{revision:link.revision,project:sent});}
+      catch(e){
+        if(e.status!==409||!e.body?.project)throw e;
+        if(alive())integrateRoom(id,link,e.body);
+        return;
+      }
+      if(!alive())return;
+      saveRevision(id,link,state,sent);
+      const current=studio.projects.find(item=>item.id===id);
+      if(current&&!sameVersion(sent,roomDocument(current)))r.again=true;
+    }
+    if(!alive())return;
+    const name=getNickname();
+    if(studio.active===id&&(r.renamePending||!document.hidden&&(r.pulseName!==name||Date.now()-r.pulse>30000))){
+      await shareFetch(roomPath(link)+'/presence',link,'POST',{client:roomClient,name});
+      if(!alive())return;
+      r.pulse=Date.now();r.pulseName=name;r.renamePending=name!==getNickname();
+    }
+    const latest=await shareFetch(roomPath(link)+'?since='+link.revision,link);
+    if(!alive())return;
+    r.peers=latest.peers||[];link.owner=latest.owner;r.notice='';r.phase=r.again?'pending':'ready';
+    if(latest.project)integrateRoom(id,link,latest);
+    r.backoff=0;r.retryAt=0;
+  } catch(e) {
+    if(!alive())return;
+    if(e.status===404){r.stopped=true;r.notice='Доступ по ссылке закрыт. В этом браузере осталась твоя копия.';}
+    else{
+      r.phase='local';r.backoff=Math.min(60,(r.backoff||2)*2);r.retryAt=Date.now()+r.backoff*1000;
+      r.notice=e.status===413||e.status===422?e.message:'Связь с хранилищем прервалась. Продолжай писать, повторим синхронизацию автоматически.';
+    }
+  } finally {
+    r.busy=false;
+    if(studio.active===id)updateSharingUI();
+    if(alive()&&r.again&&!r.waiting&&!r.conflict)queueRoom(id,200);
+    else if(alive()&&r.retryAt>Date.now()&&studio.active===id&&!document.hidden)queueRoom(id,r.retryAt-Date.now());
+  }
+}
+async function openSharing() {
+  const id=studio.active, link=roomLink(id), generation=++shareGeneration;
+  if(link){showRoomPanel();queueRoom(id);return;}
+  if(!roomHttp){showOfflineSharing();return;}
+  modal('Совместная работа','<div class="modal-body" id="share-loading">Подключаем хранилище…</div>','sharing-modal');
+  try{
+    const info=await shareFetch('/api/sharing');
+    if(studio.active!==id||generation!==shareGeneration||!byId('share-loading')||!dialog.open)return;
+    if(!info.sharing){showOfflineSharing();return;}
+    const action=info.canCreate?'<button class="btn primary" data-action="room-create">'+icon('link',15)+'Создать ссылку</button>':'<a class="btn primary" href="/signin-with-chatgpt?return_to=%2F%3Fsharing%3D1" target="_top">Войти через ChatGPT</a>';
+    modal('Пригласить соавтора','<div id="sharing-setup" class="modal-body"><p class="room-project">'+icon('book',16)+esc(project().title)+'</p><p>Создай общую копию этого проекта. Все, у кого есть ссылка, смогут менять сцены, диалоги и лор. Ваши правки будут видны друг другу.</p>'+(!info.canCreate?'<p class="entry-help">Для создания ссылки войди через ChatGPT. Соавтор сможет присоединиться по приглашению.</p>':'')+'<p class="room-status" role="status"></p></div><div class="form-footer"><button class="btn subtle" data-action="close">Закрыть</button>'+action+'</div>','sharing-modal');
+  }catch(e){
+    if(studio.active!==id||generation!==shareGeneration||!byId('share-loading')||!dialog.open)return;
+    if(e instanceof ShareRequestError&&[200,404,405].includes(e.status)){showOfflineSharing();return;}
+    modal('Совместная работа','<div class="modal-body"><p>Сейчас не удалось связаться с хранилищем. Проект сохранён в этом браузере.</p></div><div class="form-footer"><button class="btn primary" data-action="share-project">Повторить</button></div>','sharing-modal');
+  }
+}
+function showOfflineSharing() {
+  modal('Совместная работа','<div class="modal-body"><p>Чтобы пригласить соавтора, скачай проект и открой его через меню «Файл» в онлайн-редакторе.</p></div><div class="form-footer"><button class="btn subtle" data-action="export">Скачать проект</button><a class="btn primary" href="'+onlineEditor+'" target="_blank" rel="noopener noreferrer">Открыть редактор</a></div>','sharing-modal');
+}
+async function createSharedRoom(button) {
+  const id=studio.active;
+  if(roomLink(id)||button.disabled)return;
+  button.disabled=true;
+  const message=byId('sharing-setup')?.querySelector('.room-status');
+  if(message)message.textContent='Создаём общее пространство…';
+  const initial=roomDocument(project());
+  if(!shareSetup||shareSetup.id!==id)shareSetup={id,room:crypto.randomUUID(),key:requestKey(),initial};
+  const draft=shareSetup;
+  try{
+    const state=await shareFetch('/api/rooms',draft,'POST',{room:draft.room,project:draft.initial});
+    const link={room:draft.room,key:draft.key,owner:state.owner,revision:state.revision,base:roomDocument(state.project)};
+    studio.rooms[id]=link;shareSetup=null;saveRoomDraft(id);persist(false,id);queueRoom(id);
+    if(studio.active===id){showRoomPanel();toast('Приглашение готово');}
+  } catch(e) {
+    if(message)message.textContent=e.message||'Не удалось создать приглашение.';
+    button.disabled=false;
+  }
+}
+function showRoomPanel() {
+  const id=studio.active, link=roomLink(id);
+  if(!link)return;
+  const r=runtimeFor(id);
+  const controls=r.stopped?'': '<label class="field"><span>Ссылка для редактирования</span><input class="invite-url" readonly value="'+esc(editLink(link))+'"></label><button class="btn primary" data-action="room-copy">'+icon('link',15)+'Скопировать ссылку</button>';
+  const disconnect=link.owner&&!r.stopped?'Закрыть общий доступ':'Оставить локальную копию';
+  modal('Совместная работа','<div id="sharing-panel" class="modal-body" data-id="'+idAttr(id)+'"><p class="room-project">'+icon('book',16)+esc(project().title)+'</p>'+controls+'<p class="room-status" role="status"></p><button class="btn subtle" data-action="room-resolve" hidden>Разобрать правки</button><label class="field room-name"><span>Твоё имя для соавторов</span><input id="room-name" maxlength="60" value="'+esc(getNickname())+'"></label><h3>Сейчас в проекте</h3><ul class="room-peers"></ul></div><div class="form-footer"><button class="text-action" data-action="room-leave">'+disconnect+'</button><span class="footer-spacer"></span><button class="btn subtle" data-action="close">Готово</button></div>','sharing-modal');
+  updateSharingUI();
+}
+async function copyInvitation() {
+  const field=dialog.querySelector('.invite-url');
+  if(!field)return;
+  try {await navigator.clipboard.writeText(field.value);toast('Ссылка скопирована');}
+  catch {field.focus();field.select();toast('Ссылка выделена для копирования');}
+}
+function saveNickname(input) {
+  const name=input.value.trim().slice(0,60)||getNickname();
+  input.value=name;
+  try{localStorage.setItem('razvilka.author',name);}catch{}
+  runtimeFor(studio.active).renamePending=true;queueRoom(studio.active);updateSharingUI();
+}
+function detachRoom(id) {
+  clearTimeout(roomRuntime.get(id)?.timer);roomRuntime.delete(id);delete studio.rooms[id];
+  saveRoomDraft(id);persist(false,id);closeModal();updateSharingUI();toast('Локальная копия сохранена');
+}
+function leaveRoom() {
+  const id=studio.active, link=roomLink(id), r=runtimeFor(id);
+  if(!link)return;
+  if(!link.owner||r.stopped){detachRoom(id);return;}
+  confirmChange('Закрыть общий доступ?','Ссылка перестанет работать для всех. Общая копия будет удалена из хранилища. На устройствах останутся сохранённые версии.',async()=>{
+    try{await shareFetch(roomPath(link),link,'DELETE');detachRoom(id);}
+    catch(e){toast(e.message||'Не удалось закрыть доступ');}
+  },'Закрыть доступ');
+}
+function resolveRoomDialog() {
+  const id=studio.active,r=runtimeFor(id), current=r.conflict;
+  if(!current)return;
+  const mine=roomDocument(project()),remote=current.state.project;
+  const rows=current.items.map((item,i)=>'<fieldset class="room-conflict"><legend>'+esc(conflictLabel(item.path,mine,remote))+'</legend>'+[['mine','Моя версия',item.mine],['theirs','Общая версия',item.theirs]].map(([key,title,value])=>'<label><input type="radio" name="pick'+i+'" value="'+key+'" required><span><b>'+title+'</b><span>'+esc(conflictText(value))+'</span></span></label>').join('')+'</fieldset>').join('');
+  modal('Совместить правки','<form id="room-conflicts"><div class="modal-body"><p>Выбери вариант для каждого расхождения. Остальные изменения объединятся автоматически.</p>'+rows+'</div>'+formFooter('Применить')+'</form>','sharing-modal starts-modal');
+  modalContext={localId:id,conflict:current};
+}
+function acceptRoomChoices(form,ctx) {
+  const r=runtimeFor(ctx.localId);
+  if(ctx.conflict!==r.conflict||!roomLink(ctx.localId))return;
+  const picks=Object.create(null), data=new FormData(form);
+  ctx.conflict.items.forEach((v,i)=>{picks[v.key]=data.get('pick'+i);});
+  closeModal();
+  integrateRoom(ctx.localId,roomLink(ctx.localId),ctx.conflict.state,picks);
+  updateSharingUI();queueRoom(ctx.localId);
+}
+async function joinInvitation() {
+  const match=/^#room=([a-f0-9-]+)\.([a-f0-9]{64})$/.exec(location.hash);
+  if(!match||!idPattern.test(match[1])||invitationBusy||!roomHttp)return;
+  invitationBusy=true;
+  const address={room:match[1],key:match[2]}, existing=Object.entries(studio.rooms).find(([,v])=>v.room===address.room&&v.key===address.key);
+  try{
+    if(existing){activateProject(existing[0]);queueRoom(existing[0]);}
+    else{
+      const data=await shareFetch(roomPath(address),address);
+      const base=roomDocument(data.project), p={...structuredClone(base),id:uid()};
+      studio.projects.push(p);studio.rooms[p.id]={...address,owner:data.owner,revision:data.revision,base};
+      activateProject(p.id);queueRoom(p.id);toast('Ты в общем проекте');
+    }
+    if(storageOK)history.replaceState(null,'',location.pathname+location.search);
+  } catch(e){
+    modal('Приглашение в проект','<div class="modal-body"><p>'+esc(e.status===404?e.message:'Не удалось открыть общий проект. Проверь подключение и попробуй снова.')+'</p></div><div class="form-footer"><button class="btn subtle" data-action="close">Закрыть</button><button class="btn primary" data-action="room-join">Повторить</button></div>','sharing-modal');
+  } finally {invitationBusy=false;updateSharingUI();}
+}
+function initializeSharing() {
+  if(!roomHttp)return;
+  window.addEventListener('hashchange',joinInvitation);
+  const resume=()=>{
+    for(const p of studio.projects){
+      const link=roomLink(p.id);
+      if(!link||p.id!==studio.active&&sameVersion(roomDocument(p),link.base))continue;
+      runtimeFor(p.id).retryAt=0;queueRoom(p.id);
+    }
+  };
+  window.addEventListener('online',resume);
+  function flush() {
+    const link=roomLink(), r=roomRuntime.get(studio.active);
+    if(!link||r?.conflict||r?.waiting||r?.stopped)return;
+    const current=roomDocument(project());if(sameVersion(current,link.base))return;
+    const body=JSON.stringify({revision:link.revision,project:current});
+    if(new Blob([body]).size>60000){queueRoom(studio.active);return;}
+    // The revision check makes a duplicate final write harmless.
+    fetch(roomPath(link),{method:'PUT',body,keepalive:true,credentials:'same-origin',referrerPolicy:'no-referrer',
+      headers:{'Content-Type':'application/json','X-Razvilka-Key':link.key}}).catch(()=>{});
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else resume();});
+  window.addEventListener('pagehide',flush);
+  document.addEventListener('focusout',()=>{if(roomRuntime.get(studio.active)?.waiting)queueRoom(studio.active,100);});
+  setInterval(()=>{if(!document.hidden&&roomLink())queueRoom(studio.active);},4000);
+  if(location.hash.startsWith('#room='))joinInvitation();
+  else if(new URLSearchParams(location.search).get('sharing')==='1'){
+    const url=new URL(location.href);url.searchParams.delete('sharing');history.replaceState(null,'',url.pathname+url.search+url.hash);openSharing();
+  } else resume();
+}
+
+</script>
+<script>
 const byId = id => document.getElementById(id);
 const esc = escapeHtml;
 const views = {map:['Карта сюжета','map'], lore:['База лора','book'], dialogues:['Диалоги','bubbles']};
@@ -2712,7 +3212,7 @@ function renderAll(fit=false) {
   if (allChapters) { mapResize?.disconnect(); renderTimeline(story); }
   else if (ui.page==='map') { renderMap(); if (fit) fitGraph(true); }
   else { mapResize?.disconnect(); renderCollection(); }
-  renderStatus(); refreshHistoryButtons();
+  renderStatus(); refreshHistoryButtons(); updateSharingUI();
 }
 function renderStatus() {
   const all=ui.page==='timeline', diagram=all||ui.page==='map';
@@ -2819,7 +3319,7 @@ function activateProject(id) {
   rememberPlace();
   studio.active=id; past=[]; future=[]; ui.page=project().chapters.length>1?'timeline':'map'; ui.chapter=project().chapters[0].id; ui.selected=project().chapters[0].start;
   resetOverview();
-  ui.inspector=innerWidth>=1000; ui.tool='pointer'; ui.source=null; ui.search='';ui.kind='all'; persist(); closeModal(); resumePlace();
+  ui.inspector=innerWidth>=1000; ui.tool='pointer'; ui.source=null; ui.search='';ui.kind='all'; persist(false); closeModal(); resumePlace();queueRoom(id);
 }
 function openExampleRoutes() {
   const fresh=seedProject(),template=JSON.stringify(fresh);
@@ -2970,8 +3470,14 @@ function handleAction(action,button,e) {
     case 'timeline-out': zoomTimeline(overview.zoom/1.2);break;
     case 'timeline-actual': zoomTimeline(1);break;
     case 'timeline-fit': zoomTimeline(1,true);break;
-    case 'file-menu': showMenu(button,menuItem('projects','grid','Мои проекты')+menuItem('project-settings','sliders','Параметры проекта')+'<hr>'+menuItem('undo','undo','Отменить действие',past.length?'':'disabled')+menuItem('redo','redo','Повторить действие',future.length?'':'disabled')+'<hr>'+menuItem('export','download','Скачать проект')+menuItem('import','upload','Открыть из файла')+'<hr>'+menuItem('shortcuts','keyboard','Горячие клавиши'));break;
+    case 'file-menu': showMenu(button,menuItem('projects','grid','Мои проекты')+menuItem('share-project','user','Совместная работа')+menuItem('project-settings','sliders','Параметры проекта')+'<hr>'+menuItem('undo','undo','Отменить действие',past.length?'':'disabled')+menuItem('redo','redo','Повторить действие',future.length?'':'disabled')+'<hr>'+menuItem('export','download','Скачать проект')+menuItem('import','upload','Открыть из файла')+'<hr>'+menuItem('shortcuts','keyboard','Горячие клавиши'));break;
     case 'projects': showProjects();break;
+    case 'share-project': openSharing();break;
+    case 'room-create': createSharedRoom(button);break;
+    case 'room-copy': copyInvitation();break;
+    case 'room-resolve': resolveRoomDialog();break;
+    case 'room-leave': leaveRoom();break;
+    case 'room-join': joinInvitation();break;
     case 'new-project': openProjectForm(true);break;
     case 'project-settings': openProjectForm(false);break;
     case 'rename-project': openProjectForm(false,true);break;
@@ -3072,6 +3578,7 @@ dialog.addEventListener('click',e=>{if(e.target===dialog)closeModal();});
 dialog.addEventListener('close',()=>{if(dialog.open)return;playSession=null;if(refreshAfterWriting){refreshAfterWriting=false;renderAll();}});
 byId('import-file').addEventListener('change',e=>importProject(e.target.files[0]));
 document.addEventListener('change',e=>{
+  if(e.target.id==='room-name')saveNickname(e.target);
   if(e.target.matches('.outcome-mode')){
     const row=e.target.closest('.choice-row');refreshChoiceTarget(row);
     if(e.target.value==='existing')row.querySelector('.writer-search input')?.focus();
@@ -3112,6 +3619,7 @@ dialog.addEventListener('submit',e=>{
     if (!field.value.trim()) { field.setCustomValidity('Заполните это поле');field.reportValidity(); field.addEventListener('input',()=>field.setCustomValidity(''),{once:true});return; }
   }
   switch(form.id) {
+    case 'room-conflicts': acceptRoomChoices(form,ctx);break;
     case 'choice-form': saveWrittenChoice(form,ctx);break;
     case 'project-form': {
       if(ctx.isNew){const p=blankProject(value('title'),value('genre'));studio.projects.push(p);activateProject(p.id);toast('Новый проект создан');}
@@ -3229,6 +3737,10 @@ window.addEventListener('keyup',e=>{if(e.code==='Space')releaseSpace();});
 window.addEventListener('blur',releaseSpace);
 window.addEventListener('storage',e=>{
   if(e.key!==STORAGE_KEY||!e.newValue)return;
+  const link=roomLink(), r=roomRuntime.get(studio.active);
+  if(link&&(r?.busy||r?.conflict||r?.waiting||roomIsEditing(studio.active)||!sameVersion(roomDocument(project()),link.base))){
+    queueRoom(studio.active);return;
+  }
   const writing=dialog.open&&!!byId('choice-form');
   if((dialog.open&&!writing)||document.activeElement?.matches('[data-edit]')) {toast('Проект изменён в другой вкладке');return;}
   const previous=studio.active;studio=readStudio();
@@ -3244,7 +3756,7 @@ window.addEventListener('storage',e=>{
 document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon,el.dataset.icon==='chevron-right'?12:15);});
 narrowMap.addEventListener('change',()=>{ui.inspector=!narrowMap.matches&&innerWidth>=1000;if(ui.page==='map')renderAll(true);});
 window.addEventListener('pagehide',rememberPlace);
-persist();resumePlace();
+restoreRoomDrafts();persist(false);resumePlace();initializeSharing();
 
 </script>
 </body>

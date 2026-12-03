@@ -74,7 +74,7 @@ function renderAll(fit=false) {
   if (allChapters) { mapResize?.disconnect(); renderTimeline(story); }
   else if (ui.page==='map') { renderMap(); if (fit) fitGraph(true); }
   else { mapResize?.disconnect(); renderCollection(); }
-  renderStatus(); refreshHistoryButtons();
+  renderStatus(); refreshHistoryButtons(); updateSharingUI();
 }
 function renderStatus() {
   const all=ui.page==='timeline', diagram=all||ui.page==='map';
@@ -181,7 +181,7 @@ function activateProject(id) {
   rememberPlace();
   studio.active=id; past=[]; future=[]; ui.page=project().chapters.length>1?'timeline':'map'; ui.chapter=project().chapters[0].id; ui.selected=project().chapters[0].start;
   resetOverview();
-  ui.inspector=innerWidth>=1000; ui.tool='pointer'; ui.source=null; ui.search='';ui.kind='all'; persist(); closeModal(); resumePlace();
+  ui.inspector=innerWidth>=1000; ui.tool='pointer'; ui.source=null; ui.search='';ui.kind='all'; persist(false); closeModal(); resumePlace();queueRoom(id);
 }
 function openExampleRoutes() {
   const fresh=seedProject(),template=JSON.stringify(fresh);
@@ -332,8 +332,14 @@ function handleAction(action,button,e) {
     case 'timeline-out': zoomTimeline(overview.zoom/1.2);break;
     case 'timeline-actual': zoomTimeline(1);break;
     case 'timeline-fit': zoomTimeline(1,true);break;
-    case 'file-menu': showMenu(button,menuItem('projects','grid','Мои проекты')+menuItem('project-settings','sliders','Параметры проекта')+'<hr>'+menuItem('undo','undo','Отменить действие',past.length?'':'disabled')+menuItem('redo','redo','Повторить действие',future.length?'':'disabled')+'<hr>'+menuItem('export','download','Скачать проект')+menuItem('import','upload','Открыть из файла')+'<hr>'+menuItem('shortcuts','keyboard','Горячие клавиши'));break;
+    case 'file-menu': showMenu(button,menuItem('projects','grid','Мои проекты')+menuItem('share-project','user','Совместная работа')+menuItem('project-settings','sliders','Параметры проекта')+'<hr>'+menuItem('undo','undo','Отменить действие',past.length?'':'disabled')+menuItem('redo','redo','Повторить действие',future.length?'':'disabled')+'<hr>'+menuItem('export','download','Скачать проект')+menuItem('import','upload','Открыть из файла')+'<hr>'+menuItem('shortcuts','keyboard','Горячие клавиши'));break;
     case 'projects': showProjects();break;
+    case 'share-project': openSharing();break;
+    case 'room-create': createSharedRoom(button);break;
+    case 'room-copy': copyInvitation();break;
+    case 'room-resolve': resolveRoomDialog();break;
+    case 'room-leave': leaveRoom();break;
+    case 'room-join': joinInvitation();break;
     case 'new-project': openProjectForm(true);break;
     case 'project-settings': openProjectForm(false);break;
     case 'rename-project': openProjectForm(false,true);break;
@@ -434,6 +440,7 @@ dialog.addEventListener('click',e=>{if(e.target===dialog)closeModal();});
 dialog.addEventListener('close',()=>{if(dialog.open)return;playSession=null;if(refreshAfterWriting){refreshAfterWriting=false;renderAll();}});
 byId('import-file').addEventListener('change',e=>importProject(e.target.files[0]));
 document.addEventListener('change',e=>{
+  if(e.target.id==='room-name')saveNickname(e.target);
   if(e.target.matches('.outcome-mode')){
     const row=e.target.closest('.choice-row');refreshChoiceTarget(row);
     if(e.target.value==='existing')row.querySelector('.writer-search input')?.focus();
@@ -474,6 +481,7 @@ dialog.addEventListener('submit',e=>{
     if (!field.value.trim()) { field.setCustomValidity('Заполните это поле');field.reportValidity(); field.addEventListener('input',()=>field.setCustomValidity(''),{once:true});return; }
   }
   switch(form.id) {
+    case 'room-conflicts': acceptRoomChoices(form,ctx);break;
     case 'choice-form': saveWrittenChoice(form,ctx);break;
     case 'project-form': {
       if(ctx.isNew){const p=blankProject(value('title'),value('genre'));studio.projects.push(p);activateProject(p.id);toast('Новый проект создан');}
@@ -591,6 +599,10 @@ window.addEventListener('keyup',e=>{if(e.code==='Space')releaseSpace();});
 window.addEventListener('blur',releaseSpace);
 window.addEventListener('storage',e=>{
   if(e.key!==STORAGE_KEY||!e.newValue)return;
+  const link=roomLink(), r=roomRuntime.get(studio.active);
+  if(link&&(r?.busy||r?.conflict||r?.waiting||roomIsEditing(studio.active)||!sameVersion(roomDocument(project()),link.base))){
+    queueRoom(studio.active);return;
+  }
   const writing=dialog.open&&!!byId('choice-form');
   if((dialog.open&&!writing)||document.activeElement?.matches('[data-edit]')) {toast('Проект изменён в другой вкладке');return;}
   const previous=studio.active;studio=readStudio();
@@ -606,4 +618,4 @@ window.addEventListener('storage',e=>{
 document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon,el.dataset.icon==='chevron-right'?12:15);});
 narrowMap.addEventListener('change',()=>{ui.inspector=!narrowMap.matches&&innerWidth>=1000;if(ui.page==='map')renderAll(true);});
 window.addEventListener('pagehide',rememberPlace);
-persist();resumePlace();
+restoreRoomDrafts();persist(false);resumePlace();initializeSharing();

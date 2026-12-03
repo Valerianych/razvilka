@@ -696,3 +696,30 @@ kbd {font:11px var(--mono);color:#dfd8ed;background:#33313b;border:1px solid #49
   .entry-target,.entry-name input {font-size:16px}
 }
 @media(max-width:620px) {.node-card {--origin-handle:33px}}
+
+.cover-inner {min-width:0}
+.cover-actions {display:flex;align-items:center;align-self:flex-end;flex:none;gap:8px;margin:0 0 20px 10px}
+.cover-actions .read-button {margin:0;align-self:auto}
+.share-button {display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:8px 12px;border:1px solid #bdb1d4;border-radius:7px;color:#f5edff;background:#3a304bea;white-space:nowrap;font-size:14px;font-weight:600}
+.share-button:hover {background:#4b3b62}.share-button.shared {color:#bde8d7;border-color:#789f90;background:#263a33ed}
+.share-button.attention {color:#f4d0a6;border-color:#b1916e;background:#3a3028}
+.sharing-modal {width:min(490px,calc(100% - 24px))}
+.sharing-modal .modal-body>p {font-size:15px;line-height:1.55;margin:5px 0 15px}
+.sharing-modal .room-project {display:flex;align-items:center;gap:8px;color:#e5d7fa;font-weight:650;overflow-wrap:anywhere}
+.sharing-modal .btn {text-decoration:none}.sharing-modal .invite-url {width:100%;font-size:14px}
+.sharing-modal .room-name {margin-top:17px}.sharing-modal .room-status {color:#c8bfd1;font-size:13px;margin:10px 0}
+.sharing-modal .room-status:empty {display:none}.sharing-modal h3 {font-size:15px;margin:14px 0 8px}
+.room-peers {display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0}
+.room-peers li {display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #4d554f;border-radius:6px;background:#28332f;color:#c7e9db;font-size:13px;overflow-wrap:anywhere;max-width:100%}
+.room-conflict {min-width:0;margin:12px 0;padding:10px;border:1px solid #514759;border-radius:7px}
+.room-conflict legend {padding:0 4px;color:#e1cee9;font-weight:600}
+.room-conflict label {display:flex;gap:8px;padding:6px 0;align-items:flex-start}
+.room-conflict input[type=radio] {flex:none;margin:3px 0;height:auto;accent-color:var(--accent)}
+.room-conflict label>span {display:grid;gap:3px;white-space:pre-wrap;overflow-wrap:anywhere}
+.room-conflict label b {font-size:13px;color:#c9bdd6}
+@media(max-width:620px) {
+  .cover-actions {position:absolute;right:14px;top:12px;gap:5px;margin:0}
+  .cover-actions .read-button {position:static;margin:0;align-self:stretch}
+  .share-button {padding:6px 9px;min-height:29px}.share-label {display:none}
+  .sharing-modal .field input {font-size:16px}
+}
