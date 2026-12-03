@@ -335,6 +335,14 @@ function handleAction(action,button,e) {
     case 'file-menu': showMenu(button,menuItem('projects','grid','Мои проекты')+menuItem('share-project','user','Совместная работа')+menuItem('project-settings','sliders','Параметры проекта')+'<hr>'+menuItem('undo','undo','Отменить действие',past.length?'':'disabled')+menuItem('redo','redo','Повторить действие',future.length?'':'disabled')+'<hr>'+menuItem('export','download','Скачать проект')+menuItem('import','upload','Открыть из файла')+'<hr>'+menuItem('shortcuts','keyboard','Горячие клавиши'));break;
     case 'projects': showProjects();break;
     case 'share-project': openSharing();break;
+    case 'room-cloud': openCloudSharing();break;
+    case 'peer-host': hostPeer();break;
+    case 'peer-host-copy': hostPeer(true);break;
+    case 'peer-join': showPeerJoin();break;
+    case 'peer-stop': endPeerFromPanel();break;
+    case 'peer-reset-invite': resetPeerInvite();break;
+    case 'peer-cancel-join': cancelPeerJoin(false);break;
+    case 'peer-retry-join': cancelPeerJoin(true);break;
     case 'room-create': createSharedRoom(button);break;
     case 'room-copy': copyInvitation();break;
     case 'room-resolve': resolveRoomDialog();break;
@@ -481,6 +489,8 @@ dialog.addEventListener('submit',e=>{
     if (!field.value.trim()) { field.setCustomValidity('Заполните это поле');field.reportValidity(); field.addEventListener('input',()=>field.setCustomValidity(''),{once:true});return; }
   }
   switch(form.id) {
+    case 'peer-join-form': joinPeer(value('offer'));break;
+    case 'peer-answer-form': applyPeerAnswer(value('answer'));break;
     case 'room-conflicts': acceptRoomChoices(form,ctx);break;
     case 'choice-form': saveWrittenChoice(form,ctx);break;
     case 'project-form': {
@@ -618,4 +628,4 @@ window.addEventListener('storage',e=>{
 document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon,el.dataset.icon==='chevron-right'?12:15);});
 narrowMap.addEventListener('change',()=>{ui.inspector=!narrowMap.matches&&innerWidth>=1000;if(ui.page==='map')renderAll(true);});
 window.addEventListener('pagehide',rememberPlace);
-restoreRoomDrafts();persist(false);resumePlace();initializeSharing();
+restoreRoomDrafts();restorePeerJournals();persist(false);resumePlace();initializeSharing();

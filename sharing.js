@@ -5,6 +5,8 @@ const roomHttp = ['http:','https:'].includes(location.protocol);
 const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 let shareGeneration=0, invitationBusy=false, shareSetup=null;
 function roomLink(id=studio.active) {
+  const peer=peerSessions.get(id);
+  if(peer)return peer.link;
   return studio.rooms && Object.hasOwn(studio.rooms,id) ? studio.rooms[id] : null;
 }
 function runtimeFor(id) {
@@ -36,15 +38,17 @@ async function shareFetch(path,link=null,method='GET',body) {
 function roomIsEditing(id) {
   if(studio.active!==id)return false;
   return !!dragging||!!connectorDrag||!!pendingInsert&&!menu.hidden ||
-    (dialog.open&&!byId('sharing-panel')&&!byId('room-conflicts')) ||
+    (dialog.open&&!dialog.classList.contains('sharing-modal')) ||
     !!document.activeElement?.matches('[data-edit],.inline-title');
 }
 function roomStatus(link,r) {
+  if(link.direct&&r.stopped)return 'Сеанс завершён';
   if(r.conflict)return 'Обсудить правки';
   if(r.stopped)return 'Доступ закрыт';
   if(r.phase==='local')return 'Правки на устройстве';
   if(r.phase==='waiting')return 'Есть обновление';
   if(r.phase==='pending')return 'Сохраняем вместе…';
+  if(link.direct)return link.owner?(r.peers.length>1?'Ведущий · '+r.peers.length:'Ты ведущий'):'На связи';
   return r.peers.length?'В проекте · '+r.peers.length:'Общий проект';
 }
 function updateSharingUI() {
@@ -56,20 +60,21 @@ function updateSharingUI() {
   button.classList.toggle('shared',!!link);
   button.classList.toggle('attention',!!(r&&(r.conflict||r.stopped||r.phase==='local')));
   button.setAttribute('aria-label',link?'Совместная работа · '+label:'Пригласить соавтора');
-  const panel=byId('sharing-panel');
+  const panel=byId('sharing-panel')||byId('peer-panel');
   if(!link||!panel||panel.dataset.id!==studio.active)return;
   const status=panel.querySelector('.room-status');
-  if(status)status.textContent=r.notice||(r.phase==='pending'?'Отправляем изменения…':'Изменения синхронизированы');
+  if(status)status.textContent=r.notice||(r.phase==='pending'?'Отправляем изменения…':link.direct&&link.owner&&r.peers.length<2?'Ожидаем соавтора':'Изменения синхронизированы');
   const issue=panel.querySelector('[data-action="room-resolve"]');
   if(issue)issue.hidden=!r.conflict;
   const list=panel.querySelector('.room-peers');
   if(list){
-    const peers=r.peers.filter(p=>p.client!==roomClient);
+    const peers=r.peers.filter(p=>p.client!==(link.client||roomClient));
     list.innerHTML=[{name:getNickname()+' (ты)'},...peers].map(p=>'<li>'+icon('user',14)+esc(p.name)+'</li>').join('');
   }
 }
 function queueRoom(id,delay=0) {
-  if(!roomHttp||!roomLink(id))return;
+  const link=roomLink(id);
+  if(!link||!roomHttp&&!link.direct)return;
   const r=runtimeFor(id);
   if(r.stopped||r.conflict)return;
   clearTimeout(r.timer);
@@ -79,6 +84,7 @@ function queueRoom(id,delay=0) {
 // Retain the unacknowledged edits with their original base for reconciliation.
 function saveRoomDraft(id) {
   const link=roomLink(id), p=studio.projects.find(item=>item.id===id);
+  if(link?.direct)return;
   try{
     const key='razvilka.pending.'+id;
     const draft=link&&p?roomDocument(p):null;
@@ -102,7 +108,7 @@ function restoreRoomDrafts() {
 }
 function roomEdited() {
   const id=studio.active, link=roomLink(id);
-  if(!link||!roomHttp)return;
+  if(!link||!roomHttp&&!link.direct)return;
   saveRoomDraft(id);
   const r=runtimeFor(id);
   if(!r.stopped&&!r.conflict){r.phase='pending';r.retryAt=0;queueRoom(id,800);}
@@ -116,6 +122,7 @@ function saveRevision(id,link,state,document) {
   link.base=document;link.revision=state.revision;
   if(typeof state.owner==='boolean')link.owner=state.owner;
   saveRoomDraft(id);persist(false,id);
+  if(link.direct)rememberPeerRevision(id,link);
 }
 function integrateRoom(id,link,state,decisions={}) {
   const r=runtimeFor(id);
@@ -144,9 +151,16 @@ function integrateRoom(id,link,state,decisions={}) {
   if(changed&&studio.active===id)renderAll();
   if(r.phase==='pending')r.again=true;
 }
+function roomRequest(link,action,body) {
+  if(link.direct)return directRequest(link,action,body);
+  const path=roomPath(link);
+  if(action==='write')return shareFetch(path,link,'PUT',body);
+  if(action==='presence')return shareFetch(path+'/presence',link,'POST',body);
+  return shareFetch(path+'?since='+body.since,link);
+}
 async function syncRoom(id) {
   const r=runtimeFor(id), link=roomLink(id);
-  if(!link||r.stopped||r.conflict||!roomHttp)return;
+  if(!link||r.stopped||r.conflict||!roomHttp&&!link.direct)return;
   if(r.busy){r.again=true;return;}
   if(r.retryAt>Date.now()){queueRoom(id,r.retryAt-Date.now());return;}
   const alive=()=>roomLink(id)===link&&roomRuntime.get(id)===r&&!r.stopped;
@@ -163,7 +177,7 @@ async function syncRoom(id) {
     if(dirty){
       r.phase='pending';updateSharingUI();
       let state;
-      try{state=await shareFetch(roomPath(link),link,'PUT',{revision:link.revision,project:sent});}
+      try{state=await roomRequest(link,'write',{revision:link.revision,project:sent});}
       catch(e){
         if(e.status!==409||!e.body?.project)throw e;
         if(alive())integrateRoom(id,link,e.body);
@@ -176,12 +190,12 @@ async function syncRoom(id) {
     }
     if(!alive())return;
     const name=getNickname();
-    if(studio.active===id&&(r.renamePending||!document.hidden&&(r.pulseName!==name||Date.now()-r.pulse>30000))){
-      await shareFetch(roomPath(link)+'/presence',link,'POST',{client:roomClient,name});
+    if(studio.active===id&&(r.renamePending||!document.hidden&&(r.pulseName!==name||!link.direct&&Date.now()-r.pulse>30000))){
+      await roomRequest(link,'presence',{client:roomClient,name});
       if(!alive())return;
       r.pulse=Date.now();r.pulseName=name;r.renamePending=name!==getNickname();
     }
-    const latest=await shareFetch(roomPath(link)+'?since='+link.revision,link);
+    const latest=await roomRequest(link,'read',{since:link.revision});
     if(!alive())return;
     r.peers=latest.peers||[];link.owner=latest.owner;r.notice='';r.phase=r.again?'pending':'ready';
     if(latest.project)integrateRoom(id,link,latest);
@@ -191,16 +205,23 @@ async function syncRoom(id) {
     if(e.status===404){r.stopped=true;r.notice='Доступ по ссылке закрыт. В этом браузере осталась твоя копия.';}
     else{
       r.phase='local';r.backoff=Math.min(60,(r.backoff||2)*2);r.retryAt=Date.now()+r.backoff*1000;
-      r.notice=e.status===413||e.status===422?e.message:'Связь с хранилищем прервалась. Продолжай писать, повторим синхронизацию автоматически.';
+      r.notice=link.direct||[413,422].includes(e.status)?e.message:'Связь с хранилищем прервалась. Продолжай писать, повторим синхронизацию автоматически.';
     }
   } finally {
     r.busy=false;
     if(studio.active===id)updateSharingUI();
-    if(alive()&&r.again&&!r.waiting&&!r.conflict)queueRoom(id,200);
+    if(alive()&&link.direct&&r.waiting&&!r.conflict)queueRoom(id,1200);
+    else if(alive()&&r.again&&!r.waiting&&!r.conflict)queueRoom(id,200);
     else if(alive()&&r.retryAt>Date.now()&&studio.active===id&&!document.hidden)queueRoom(id,r.retryAt-Date.now());
   }
 }
-async function openSharing() {
+function openSharing() {
+  ++shareGeneration;
+  if(peerJoining||peerSessions.has(studio.active))return showPeerPanel();
+  if(roomLink()){showRoomPanel();queueRoom(studio.active);return;}
+  showPeerChoices();
+}
+async function openCloudSharing() {
   const id=studio.active, link=roomLink(id), generation=++shareGeneration;
   if(link){showRoomPanel();queueRoom(id);return;}
   if(!roomHttp){showOfflineSharing();return;}
@@ -214,11 +235,11 @@ async function openSharing() {
   }catch(e){
     if(studio.active!==id||generation!==shareGeneration||!byId('share-loading')||!dialog.open)return;
     if(e instanceof ShareRequestError&&[200,404,405].includes(e.status)){showOfflineSharing();return;}
-    modal('Совместная работа','<div class="modal-body"><p>Сейчас не удалось связаться с хранилищем. Проект сохранён в этом браузере.</p></div><div class="form-footer"><button class="btn primary" data-action="share-project">Повторить</button></div>','sharing-modal');
+    modal('Совместная работа','<div class="modal-body"><p>Сейчас не удалось связаться с хранилищем. Проект сохранён в этом браузере.</p></div><div class="form-footer"><button class="btn primary" data-action="room-cloud">Повторить</button></div>','sharing-modal');
   }
 }
 function showOfflineSharing() {
-  modal('Совместная работа','<div class="modal-body"><p>Чтобы пригласить соавтора, скачай проект и открой его через меню «Файл» в онлайн-редакторе.</p></div><div class="form-footer"><button class="btn subtle" data-action="export">Скачать проект</button><a class="btn primary" href="'+onlineEditor+'" target="_blank" rel="noopener noreferrer">Открыть редактор</a></div>','sharing-modal');
+  modal('Общая копия в облаке','<div class="modal-body"><p>Для облачной копии открой проект через меню «Файл» в онлайн-редакторе.</p></div><div class="form-footer"><button class="btn subtle" data-action="export">Скачать проект</button><a class="btn primary" href="'+onlineEditor+'" target="_blank" rel="noopener noreferrer">Открыть редактор</a></div>','sharing-modal');
 }
 async function createSharedRoom(button) {
   const id=studio.active;
@@ -245,14 +266,17 @@ function showRoomPanel() {
   const r=runtimeFor(id);
   const controls=r.stopped?'': '<label class="field"><span>Ссылка для редактирования</span><input class="invite-url" readonly value="'+esc(editLink(link))+'"></label><button class="btn primary" data-action="room-copy">'+icon('link',15)+'Скопировать ссылку</button>';
   const disconnect=link.owner&&!r.stopped?'Закрыть общий доступ':'Оставить локальную копию';
-  modal('Совместная работа','<div id="sharing-panel" class="modal-body" data-id="'+idAttr(id)+'"><p class="room-project">'+icon('book',16)+esc(project().title)+'</p>'+controls+'<p class="room-status" role="status"></p><button class="btn subtle" data-action="room-resolve" hidden>Разобрать правки</button><label class="field room-name"><span>Твоё имя для соавторов</span><input id="room-name" maxlength="60" value="'+esc(getNickname())+'"></label><h3>Сейчас в проекте</h3><ul class="room-peers"></ul></div><div class="form-footer"><button class="text-action" data-action="room-leave">'+disconnect+'</button><span class="footer-spacer"></span><button class="btn subtle" data-action="close">Готово</button></div>','sharing-modal');
+  const peerOptions='<details class="peer-cloud"><summary>Сеанс на своём устройстве</summary><div class="peer-choices">'+
+    peerChoice('peer-host-copy','user','Стать ведущим с копией проекта','Создай отдельную локальную копию этой истории для прямого соединения.')+
+    peerChoice('peer-join','link','Подключиться к ведущему','Открой приглашение в другой проект.')+'</div></details>';
+  modal('Совместная работа','<div id="sharing-panel" class="modal-body" data-id="'+idAttr(id)+'"><p class="room-project">'+icon('book',16)+esc(project().title)+'</p>'+controls+'<p class="room-status" role="status"></p><button class="btn subtle" data-action="room-resolve" hidden>Разобрать правки</button><label class="field room-name"><span>Твоё имя для соавторов</span><input id="room-name" maxlength="60" value="'+esc(getNickname())+'"></label><h3>Сейчас в проекте</h3><ul class="room-peers"></ul>'+peerOptions+'</div><div class="form-footer"><button class="text-action" data-action="room-leave">'+disconnect+'</button><span class="footer-spacer"></span><button class="btn subtle" data-action="close">Готово</button></div>','sharing-modal starts-modal');
   updateSharingUI();
 }
 async function copyInvitation() {
   const field=dialog.querySelector('.invite-url');
   if(!field)return;
-  try {await navigator.clipboard.writeText(field.value);toast('Ссылка скопирована');}
-  catch {field.focus();field.select();toast('Ссылка выделена для копирования');}
+  try {await navigator.clipboard.writeText(field.value);toast(field.dataset.kind==='code'?'Код скопирован':'Приглашение скопировано');}
+  catch {field.focus();field.select();toast('Текст выделен для копирования');}
 }
 function saveNickname(input) {
   const name=input.value.trim().slice(0,60)||getNickname();
@@ -309,8 +333,11 @@ async function joinInvitation() {
   } finally {invitationBusy=false;updateSharingUI();}
 }
 function initializeSharing() {
-  if(!roomHttp)return;
-  window.addEventListener('hashchange',joinInvitation);
+  const handleInvitation=()=>{
+    if(location.hash.startsWith('#peer='))showPeerJoin(location.hash.slice(6));
+    else if(roomHttp&&location.hash.startsWith('#room='))joinInvitation();
+  };
+  window.addEventListener('hashchange',handleInvitation);
   const resume=()=>{
     for(const p of studio.projects){
       const link=roomLink(p.id);
@@ -321,7 +348,8 @@ function initializeSharing() {
   window.addEventListener('online',resume);
   function flush() {
     const link=roomLink(), r=roomRuntime.get(studio.active);
-    if(!link||r?.conflict||r?.waiting||r?.stopped)return;
+    if(!link||!link.direct&&!roomHttp||r?.conflict||r?.waiting||r?.stopped)return;
+    if(link.direct){syncRoom(studio.active);return;}
     const current=roomDocument(project());if(sameVersion(current,link.base))return;
     const body=JSON.stringify({revision:link.revision,project:current});
     if(new Blob([body]).size>60000){queueRoom(studio.active);return;}
@@ -332,9 +360,9 @@ function initializeSharing() {
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else resume();});
   window.addEventListener('pagehide',flush);
   document.addEventListener('focusout',()=>{if(roomRuntime.get(studio.active)?.waiting)queueRoom(studio.active,100);});
-  setInterval(()=>{if(!document.hidden&&roomLink())queueRoom(studio.active);},4000);
-  if(location.hash.startsWith('#room='))joinInvitation();
-  else if(new URLSearchParams(location.search).get('sharing')==='1'){
-    const url=new URL(location.href);url.searchParams.delete('sharing');history.replaceState(null,'',url.pathname+url.search+url.hash);openSharing();
+  if(roomHttp)setInterval(()=>{if(!document.hidden&&roomLink()&&!roomLink().direct)queueRoom(studio.active);},4000);
+  if(location.hash.startsWith('#room=')||location.hash.startsWith('#peer='))handleInvitation();
+  else if(roomHttp&&new URLSearchParams(location.search).get('sharing')==='1'){
+    const url=new URL(location.href);url.searchParams.delete('sharing');history.replaceState(null,'',url.pathname+url.search+url.hash);openCloudSharing();
   } else resume();
 }

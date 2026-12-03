@@ -728,6 +728,16 @@ kbd {font:11px var(--mono);color:#dfd8ed;background:#33313b;border:1px solid #49
 .room-conflict input[type=radio] {flex:none;margin:3px 0;height:auto;accent-color:var(--accent)}
 .room-conflict label>span {display:grid;gap:3px;white-space:pre-wrap;overflow-wrap:anywhere}
 .room-conflict label b {font-size:13px;color:#c9bdd6}
+.peer-choices {display:grid;gap:8px}
+.peer-choice {display:flex;align-items:flex-start;gap:12px;width:100%;padding:14px;text-align:left;background:#2c2935;color:var(--text);border:1px solid #554b65;border-radius:8px}
+.peer-choice:hover,.peer-choice:focus-visible {border-color:#b6a2f3;background:#34303e}
+.peer-choice>svg {margin-top:2px;flex:none;color:#cdb6f3}
+.peer-choice span {display:grid;gap:4px}.peer-choice strong {font-size:16px}.peer-choice small {font-size:14px;color:#d0c8d8;line-height:1.45}
+.peer-cloud {margin-top:16px;padding-top:14px;border-top:1px solid #44404b}.peer-cloud .peer-choice {background:transparent}
+.peer-copy {margin-bottom:13px}.peer-copy .field {margin-bottom:8px}.peer-code textarea {width:100%;resize:vertical;min-height:56px}
+.peer-error,.peer-notice {overflow-wrap:anywhere;line-height:1.45}.peer-error {color:#f3b4ba}.peer-error:empty {display:none}
+.peer-reset {margin-top:10px}.sharing-modal .peer-code>span:first-child,.peer-copy .field>span:first-child {font-size:14px}
+.peer-cloud summary {cursor:pointer;font-size:14px}.peer-cloud[open] summary {margin-bottom:10px}
 @media(max-width:620px) {
   .cover-actions {position:absolute;right:14px;top:12px;gap:5px;margin:0}
   .cover-actions .read-button {position:static;margin:0;align-self:stretch}
@@ -2793,6 +2803,510 @@ function conflictText(value) {
 
 </script>
 <script>
+// The invitation and reply travel through the authors' messenger. Only ICE
+// address discovery uses STUN. The story travels on the negotiated data channel.
+const peerText = new TextEncoder();
+const peerReader = new TextDecoder('utf-8', {fatal:true});
+const peerPacketLimit = 2 * 1024 * 1024;
+const peerChunkSize = 12 * 1024;
+
+async function peerTransform(bytes, stream, limit) {
+  const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader();
+  const pieces = [];
+  let length = 0;
+  for (;;) {
+    const part = await reader.read();
+    if (part.done) break;
+    length += part.value.length;
+    if (length > limit) { await reader.cancel(); throw new Error('Код слишком длинный.'); }
+    pieces.push(part.value);
+  }
+  const result = new Uint8Array(length);
+  let offset = 0;
+  for (const piece of pieces) { result.set(piece, offset); offset += piece.length; }
+  return result;
+}
+
+async function packPeerSignal(id, description) {
+  let bytes = peerText.encode(description.sdp);
+  let format = 'u';
+  if (typeof CompressionStream === 'function' && typeof DecompressionStream === 'function') {
+    bytes = await peerTransform(bytes, new CompressionStream('deflate'), 64000);
+    format = 'z';
+  }
+  const data = btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  return ['rv1', id, (description.type === 'offer' ? 'o' : 'a') + format, data].join('.');
+}
+
+async function unpackPeerSignal(input, type) {
+  const invalid = type === 'offer' ? 'Вставь приглашение, которое прислал ведущий.' : 'Вставь ответный код соавтора для этого приглашения.';
+  const text = String(input).trim().split('#peer=').at(-1).replace(/\s/g,'');
+  const match = text.length <= 96000 && /^rv1\.([a-f0-9]{24})\.([oa])([zu])\.([\w-]+)$/.exec(text);
+  if (!match || match[2] !== (type === 'offer' ? 'o' : 'a')) throw new Error(invalid);
+  try {
+    let bytes = Uint8Array.from(atob(match[4].replaceAll('-','+').replaceAll('_','/')), c => c.charCodeAt(0));
+    if (match[3] === 'z') bytes = await peerTransform(bytes, new DecompressionStream('deflate'), 64000);
+    const sdp = peerReader.decode(bytes);
+    const media = sdp.split(/\r?\n/).filter(line => line.startsWith('m='));
+    if (bytes.length > 64000 || media.length !== 1 || !media[0].startsWith('m=application ') || !sdp.includes('a=fingerprint:')) throw new Error();
+    return {id:match[1], description:{type, sdp}};
+  } catch { throw new Error(invalid); }
+}
+
+async function gatherPeerSignal(pc, description, id) {
+  await pc.setLocalDescription(description);
+  if (pc.iceGatheringState !== 'complete') {
+    await new Promise(resolve => {
+      function finish() { clearTimeout(timer); pc.removeEventListener('icegatheringstatechange', changed); resolve(); }
+      function changed() { if (pc.iceGatheringState === 'complete' || pc.signalingState === 'closed') finish(); }
+      const timer = setTimeout(finish, 5500);
+      pc.addEventListener('icegatheringstatechange', changed);
+      changed();
+    });
+  }
+  if (!pc.localDescription?.sdp.includes('a=candidate:')) throw new Error('Браузер не нашёл сетевой адрес. Проверь подключение или открой редактор в другой сети.');
+  return packPeerSignal(id, pc.localDescription);
+}
+
+function openPeerWire(isHost, handlers) {
+  const pc = new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+  let channel, buffer, received = 0, closed = false, disconnectTimer;
+  function close(reason = '') {
+    if (closed) return;
+    closed = true; clearTimeout(disconnectTimer); buffer = null;
+    channel?.close(); pc.close();
+    handlers.close(reason);
+  }
+  function send(message) {
+    if (closed || channel?.readyState !== 'open') throw new Error('Связь с участником прервалась.');
+    const bytes = peerText.encode(JSON.stringify(message));
+    if (bytes.length > peerPacketLimit) throw new Error('Проект слишком большой для передачи.');
+    if (channel.bufferedAmount + bytes.length > peerPacketLimit * 4) throw new Error('Канал занят. Дождись отправки предыдущих правок.');
+    try {
+      channel.send(String(bytes.length));
+      for (let i=0; i<bytes.length; i+=peerChunkSize) channel.send(bytes.subarray(i, i+peerChunkSize));
+    } catch (error) { close('Не удалось передать правки.'); throw error; }
+  }
+  function bind(data) {
+    if (channel || data.label !== 'razvilka-v1') { data.close(); return; }
+    channel = data;
+    channel.binaryType = 'arraybuffer';
+    channel.onopen = () => handlers.open();
+    channel.onclose = () => close();
+    channel.onerror = () => close('Связь с участником прервалась.');
+    channel.onmessage = event => {
+      try {
+        if (typeof event.data === 'string') {
+          if (buffer || !/^[1-9]\d{0,6}$/.test(event.data) || Number(event.data)>peerPacketLimit) throw new Error();
+          buffer = new Uint8Array(Number(event.data)); received = 0; return;
+        }
+        const part = new Uint8Array(event.data);
+        if (!buffer || !part.length || part.length>peerChunkSize || received+part.length>buffer.length) throw new Error();
+        buffer.set(part, received); received += part.length;
+        if (received === buffer.length) {
+          const value = JSON.parse(peerReader.decode(buffer));
+          buffer = null; handlers.message(value);
+        }
+      } catch { close('Получены некорректные данные. Открой новое приглашение.'); }
+    };
+  }
+  pc.onconnectionstatechange = () => {
+    clearTimeout(disconnectTimer);
+    if (pc.connectionState === 'failed') close('Не удалось соединить устройства. Попробуйте другую сеть или общий VPN.');
+    if (pc.connectionState === 'disconnected') disconnectTimer = setTimeout(() => close(), 12000);
+  };
+  if (isHost) bind(pc.createDataChannel('razvilka-v1', {ordered:true}));
+  else pc.ondatachannel = event => bind(event.channel);
+  return {pc, close, send};
+}
+
+</script>
+<script>
+const peerSessions = new Map();
+let peerJoining = null;
+const peerStoryLimit = 1500000;
+
+function peerDocument(input) {
+  const project = roomDocument(input);
+  if (peerText.encode(JSON.stringify(project)).length > peerStoryLimit) throw new ShareRequestError(413,'Для сеанса проект должен занимать до 1,5 МБ.');
+  return project;
+}
+function hostLineage(id) {
+  const key = 'razvilka.host-id.' + id;
+  const fresh = requestKey().slice(0,32);
+  try {
+    const saved = localStorage.getItem(key);
+    if (/^[a-f0-9]{32}$/.test(saved)) return saved;
+    localStorage.setItem(key,fresh);
+  } catch {}
+  return fresh;
+}
+function peerJournalKey(id) { return 'razvilka.host-pending.'+id; }
+function peerBaseKey(id) { return 'razvilka.guest-base.'+id; }
+function clearPeerFragment() {
+  if (!location.hash.startsWith('#peer=')) return;
+  try { const page=new URL(location.href); page.hash=''; history.replaceState(null,'',page.href); } catch {}
+}
+// A guest may receive an acknowledgement while the host still has a scene
+// form open. Keep the acknowledged revision until the host has integrated it.
+function restorePeerJournals(onlyId) {
+  for (const local of [...studio.projects]) {
+    if (onlyId && onlyId!==local.id) continue;
+    try {
+      const journal = JSON.parse(localStorage.getItem(peerJournalKey(local.id)));
+      if (!journal) continue;
+      const remote = peerDocument(journal.project);
+      const merged = mergeRoomProjects(peerDocument(journal.base),roomDocument(local),remote);
+      if (merged.conflicts.length) {
+        studio.projects.push({...remote,id:uid(),title:remote.title+' · версия сеанса'});
+      } else {
+        Object.assign(local,merged.project,{id:local.id});
+      }
+      persist(false,local.id);
+      if (storageOK) localStorage.removeItem(peerJournalKey(local.id));
+    } catch {}
+  }
+}
+function rememberPeerRevision(id,link) {
+  const session = peerSessions.get(id);
+  if (!session || !storageOK) return;
+  try {
+    if (!link.owner) localStorage.setItem(peerBaseKey(id),JSON.stringify(link.base));
+    else if (session.revision === link.revision) localStorage.removeItem(peerJournalKey(id));
+  } catch {}
+}
+function peerRoster(session) {
+  return [{client:roomClient,name:getNickname()}, ...Array.from(session.members.values(), member=>({client:member.id,name:member.name}))];
+}
+function peerRefreshStatus(session) {
+  if (session.closed) return;
+  queueRoom(session.id);
+  for (const member of session.members.values()) {
+    try { member.wire.send({kind:'changed'}); } catch { member.wire.close(); }
+  }
+}
+function hostPeerRequest(session, member, action, body) {
+  if (session.closed) throw new ShareRequestError(410,'Ведущий завершил сеанс.');
+  const state = full => ({revision:session.revision,owner:!member,peers:peerRoster(session),...(full?{project:session.document}:{})});
+  switch (action) {
+    case 'read': return state(body.since !== session.revision);
+    case 'presence': {
+      if (typeof body.name !== 'string') throw new ShareRequestError(400,'Укажи имя.');
+      const name = body.name.trim().slice(0,60) || 'Соавтор';
+      if (member && member.name !== name) { member.name = name; peerRefreshStatus(session); }
+      if (!member && session.hostName !== name) { session.hostName = name; peerRefreshStatus(session); }
+      return {ok:true};
+    }
+    case 'write': {
+      if (body.revision !== session.revision) throw new ShareRequestError(409,'Есть новые правки.',state(true));
+      const next = peerDocument(body.project);
+      if (!sameVersion(next,session.document)) {
+        if (member) {
+          try { localStorage.setItem(peerJournalKey(session.id),JSON.stringify({base:session.link.base,project:next})); }
+          catch { throw new ShareRequestError(507,'На устройстве ведущего нет места для сохранения. Твои правки остались в этом браузере.'); }
+        }
+        session.document = next; session.revision++;
+        peerRefreshStatus(session);
+      }
+      return {revision:session.revision};
+    }
+    default: throw new ShareRequestError(400,'Неизвестная команда сеанса.');
+  }
+}
+function directRequest(link,action,body) {
+  const session = peerSessions.get(link.localId);
+  if (!session || session.closed) throw new ShareRequestError(410,'Сеанс завершён.');
+  if (link.owner) return hostPeerRequest(session,null,action,body);
+  const seq = ++session.seq;
+  return new Promise((resolve,reject) => {
+    const timer = setTimeout(()=>{
+      if (session.requests.delete(seq)) reject(new Error('Ведущий пока не ответил.'));
+    },12000);
+    session.requests.set(seq,{resolve,reject,timer});
+    try { session.wire.send({kind:'request',seq,action,body}); }
+    catch(error) { clearTimeout(timer); session.requests.delete(seq); reject(error); }
+  });
+}
+function refreshPeerDialog() {
+  updateSharingUI();
+  if (dialog.open && byId('peer-panel')) showPeerPanel();
+}
+function newHostSession(localCopy) {
+  let local = project();
+  const doc = peerDocument(local);
+  if (localCopy) {
+    local = {...structuredClone(doc),id:uid(),title:local.title+' · локальная копия'};
+    studio.projects.push(local); activateProject(local.id);
+  }
+  const base = roomDocument(local), id = local.id;
+  const link = {direct:true, localId:id, owner:true, room:uid(), revision:1, base};
+  const session = {id,link,lineage:hostLineage(id),revision:1,document:base,members:new Map(),pending:null,notice:'',closed:false};
+  peerSessions.set(id,session);
+  return session;
+}
+function cancelPeerPair(pair) {
+  if (!pair) return;
+  pair.cancelled = true;
+  clearTimeout(pair.timer);
+  pair.wire?.close();
+}
+const peerNetworkHelp = 'Прямое соединение не установлено. Проверьте, что вкладка ведущего открыта. Если сеть блокирует связь, попробуйте другую сеть или общий VPN.';
+function armPeerTimeout(pair) {
+  clearTimeout(pair.timer);
+  pair.timer = setTimeout(()=>pair.wire.close(peerNetworkHelp),32000);
+}
+function makeHostWire(session,pair) {
+  const wire = openPeerWire(true,{
+    open() {
+      clearTimeout(pair.timer);
+      session.pending = null;
+      pair.name = 'Соавтор';
+      session.members.set(pair.id,pair);
+      session.notice = '';
+      try { wire.send({kind:'welcome',lineage:session.lineage,project:session.document,revision:session.revision}); }
+      catch { wire.close('Не удалось передать проект.'); return; }
+      peerRefreshStatus(session); refreshPeerDialog();
+    },
+    message(message) {
+      if (!session.members.has(pair.id) || message?.kind!=='request' || !Number.isSafeInteger(message.seq)) return;
+      let output;
+      try { output={kind:'reply',seq:message.seq,result:hostPeerRequest(session,pair,message.action,message.body||{})}; }
+      catch(error) { output={kind:'reply',seq:message.seq,error:error.message,status:error.status||422,body:error.body}; }
+      wire.send(output);
+    },
+    close(reason) {
+      clearTimeout(pair.timer);
+      if (session.pending===pair) session.pending=null;
+      session.members.delete(pair.id);
+      if (pair.cancelled || session.closed) return;
+      session.notice = reason || 'Соавтор отключился. Можно отправить новое приглашение.';
+      peerRefreshStatus(session); refreshPeerDialog();
+    }
+  });
+  return wire;
+}
+async function hostPeer(localCopy=false) {
+  let session = peerSessions.get(studio.active), pair;
+  try {
+    if (typeof RTCPeerConnection !== 'function') throw new Error('В этом браузере нет прямого соединения. Открой редактор в Chrome, Edge, Firefox или Safari.');
+    if (roomLink()?.direct && !session?.link.owner) return;
+    if (!session || session.closed) session=newHostSession(localCopy);
+    if (session.pending) return showPeerPanel();
+    pair={id:requestKey().slice(0,24),offer:'',replySet:false};
+    session.pending=pair; session.notice='';
+    showPeerPanel();
+    pair.wire=makeHostWire(session,pair);
+    const offer=await pair.wire.pc.createOffer();
+    const code=await gatherPeerSignal(pair.wire.pc,offer,pair.id);
+    if (session.pending!==pair || session.closed) return;
+    pair.offer=code;
+    refreshPeerDialog();
+  } catch(error) {
+    if (session && !session.closed && (!pair || session.pending===pair)) {
+      if (pair) { cancelPeerPair(pair); session.pending=null; }
+      session.notice=error.message; refreshPeerDialog();
+    } else if (!pair) toast(error.message);
+  }
+}
+async function applyPeerAnswer(value) {
+  const session=peerSessions.get(studio.active), pair=session?.pending;
+  if (!pair?.offer || pair.applying || pair.replySet) return;
+  pair.applying=true;
+  try {
+    const answer=await unpackPeerSignal(value,'answer');
+    if (answer.id!==pair.id) throw new Error('Этот ответ относится к другому приглашению.');
+    if (session.pending!==pair) return;
+    await pair.wire.pc.setRemoteDescription(answer.description);
+    if (session.pending!==pair) return;
+    pair.replySet=true; armPeerTimeout(pair); refreshPeerDialog();
+  } catch(error) { if (session.pending===pair) peerFormError(error.message); }
+  finally { pair.applying=false; }
+}
+function attachGuest(pair,message) {
+  if (!/^[a-f0-9]{32}$/.test(message.lineage) || !Number.isSafeInteger(message.revision) || message.revision<1) throw new Error('Повреждённое приглашение.');
+  const document=peerDocument(message.project), id='peer-'+message.lineage;
+  const previous=peerSessions.get(id);
+  if (previous && !previous.closed) throw new Error('Этот проект уже подключён в этой вкладке.');
+  if (previous) { clearTimeout(roomRuntime.get(id)?.timer); roomRuntime.delete(id); }
+  let local=studio.projects.find(p=>p.id===id);
+  let base=document;
+  if (local) {
+    try { base=peerDocument(JSON.parse(localStorage.getItem(peerBaseKey(id)))); }
+    catch {
+      if (!sameVersion(roomDocument(local),document)) {
+        studio.projects.push({...structuredClone(local),id:uid(),title:local.title+' · до подключения'});
+        Object.assign(local,structuredClone(document),{id});
+      }
+    }
+  } else {
+    local={...structuredClone(document),id}; studio.projects.push(local);
+  }
+  const link={direct:true,owner:false,localId:id,client:pair.id,room:pair.id,revision:0,base};
+  const session={id,link,wire:pair.wire,requests:new Map(),seq:0,closed:false};
+  peerSessions.set(id,session); pair.session=session; peerJoining=null;
+  clearTimeout(pair.timer); clearPeerFragment();
+  activateProject(id);
+  integrateRoom(id,link,{revision:message.revision,project:document,owner:false});
+  updateSharingUI(); queueRoom(id); toast('Вы на связи. Правки идут напрямую.');
+}
+function markGuestOffline(session,reason) {
+  session.closed=true;
+  for (const pending of session.requests.values()) { clearTimeout(pending.timer); pending.reject(new Error('Сеанс завершён.')); }
+  session.requests.clear();
+  const r=runtimeFor(session.id);
+  clearTimeout(r.timer); r.stopped=true; r.peers=[];
+  r.notice=reason || 'Ведущий отключился. На устройстве осталась твоя копия.';
+  if (studio.active===session.id) { refreshPeerDialog(); toast(r.notice); }
+}
+function guestMessage(pair,message) {
+  if (!pair.session) {
+    if (message?.kind!=='welcome' || peerJoining!==pair) throw new Error();
+    attachGuest(pair,message); return;
+  }
+  const session=pair.session;
+  if (message?.kind==='changed') { queueRoom(session.id,80); return; }
+  if (message?.kind==='ended') { session.endReason='Ведущий завершил сеанс. Твоя копия сохранена в браузере.'; pair.wire.close(); return; }
+  if (message?.kind!=='reply') return;
+  const pending=session.requests.get(message.seq);
+  if (!pending) return;
+  session.requests.delete(message.seq); clearTimeout(pending.timer);
+  if (message.error) pending.reject(new ShareRequestError(message.status,String(message.error),message.body));
+  else pending.resolve(message.result);
+}
+async function joinPeer(value) {
+  if (peerJoining) return showPeerPanel();
+  let pair;
+  try {
+    if (typeof RTCPeerConnection!=='function') throw new Error('Открой приглашение в браузере с поддержкой WebRTC.');
+    const offer=await unpackPeerSignal(value,'offer');
+    if (peerJoining || !dialog.open || !byId('peer-join-form')) return;
+    if ([...peerSessions.values()].some(s=>s.pending?.id===offer.id)) throw new Error('Это твоё приглашение. Открой его на устройстве соавтора.');
+    pair={id:offer.id,answer:''};
+    peerJoining=pair; showPeerPanel();
+    pair.wire=openPeerWire(false,{
+      open() { armPeerTimeout(pair); },
+      message:message=>guestMessage(pair,message),
+      close(reason) {
+        clearTimeout(pair.timer);
+        if (pair.session) { if (!pair.session.closed) markGuestOffline(pair.session,pair.session.endReason||reason); return; }
+        if (peerJoining!==pair || pair.cancelled) return;
+        pair.error=reason || peerNetworkHelp; refreshPeerDialog();
+      }
+    });
+    await pair.wire.pc.setRemoteDescription(offer.description);
+    const answer=await pair.wire.pc.createAnswer();
+    const code=await gatherPeerSignal(pair.wire.pc,answer,pair.id);
+    if (peerJoining!==pair || pair.error) return;
+    pair.answer=code; refreshPeerDialog();
+  } catch(error) {
+    if (pair && peerJoining===pair) { cancelPeerPair(pair); pair.error=error.message; refreshPeerDialog(); }
+    else if (!pair) peerFormError(error.message);
+  }
+}
+function stopPeer(id) {
+  const session=peerSessions.get(id);
+  if (!session) return;
+  session.closed=true;
+  if (session.link.owner) {
+    cancelPeerPair(session.pending);
+    for (const member of [...session.members.values()]) {
+      try { member.wire.send({kind:'ended'}); } catch {}
+      member.wire.close();
+    }
+    // Apply acknowledged guest edits before dropping the room reference.
+    const local=studio.projects.find(p=>p.id===id);
+    if (local && session.link.revision<session.revision) restorePeerJournals(id);
+  } else {
+    for (const pending of session.requests.values()) { clearTimeout(pending.timer); pending.reject(new Error('Сеанс завершён.')); }
+    session.requests.clear(); session.wire.close();
+  }
+  clearTimeout(roomRuntime.get(id)?.timer); roomRuntime.delete(id); peerSessions.delete(id);
+  persist(false,id); closeModal(); renderAll(); toast('Сеанс закрыт. Проект остался в этом браузере.');
+}
+
+</script>
+<script>
+function peerChoice(action,glyph,title,text) {
+  return '<button type="button" class="peer-choice" data-action="'+action+'">'+icon(glyph,20)+'<span><strong>'+title+'</strong><small>'+text+'</small></span></button>';
+}
+function showPeerChoices() {
+  const choices=peerChoice('peer-host','user','Стать ведущим','Открой проект на своём устройстве и пригласи соавторов на время сеанса.')+
+    peerChoice('peer-join','link','Подключиться к ведущему','Вставь приглашение, которое тебе прислали.');
+  const cloud=roomHttp?'<div class="peer-cloud">'+peerChoice('room-cloud','book','Общая копия в облаке','Для работы в разное время. Проект хранится в Sites.')+'</div>':'';
+  modal('Совместная работа','<div class="modal-body"><p class="room-project">'+icon('book',16)+esc(project().title)+'</p><div class="peer-choices">'+choices+'</div>'+cloud+'</div>','sharing-modal');
+}
+function peerFormError(message) {
+  const box=dialog.querySelector('.peer-error');
+  if (box && dialog.open) box.textContent=message;
+  else toast(message);
+}
+function peerInput(label,name,value='') {
+  return '<label class="field peer-code"><span>'+label+'</span><textarea rows="2" name="'+name+'" required spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="96000">'+esc(value)+'</textarea></label>';
+}
+function showPeerJoin(value='') {
+  if (peerJoining) return showPeerPanel();
+  modal('Подключиться к ведущему','<form id="peer-join-form"><div class="modal-body"><p>По приглашению браузер подготовит ответный код. Отправь его ведущему, чтобы открыть общую историю.</p>'+
+    peerInput('Приглашение от ведущего','offer',value)+'<p class="peer-error" role="alert"></p></div>'+formFooter('Создать ответный код')+'</form>','sharing-modal');
+}
+function peerClipboard(label,value,button,kind) {
+  return '<div class="peer-copy"><label class="field"><span>'+label+'</span><input readonly class="invite-url" data-kind="'+kind+'" value="'+esc(value)+'"></label><button class="btn primary" data-action="room-copy">'+icon('link',15)+button+'</button></div>';
+}
+function peerGuestSetup(pair) {
+  let content;
+  if (pair.error) content='<p class="peer-error" role="alert">'+esc(pair.error)+'</p><button class="btn primary" data-action="peer-retry-join">Ввести новое приглашение</button>';
+  else if (!pair.answer) content='<p role="status">Браузер готовит ответный код…</p>';
+  else content=peerClipboard('Ответный код для ведущего',pair.answer,'Скопировать ответ','code')+
+    '<p>Отправь код ведущему и оставь эту вкладку открытой. Когда ведущий примет ответ, здесь откроется проект.</p>';
+  modal('Подключение к ведущему','<div class="modal-body" id="peer-panel">'+content+'</div><div class="form-footer"><button class="text-action" data-action="peer-cancel-join">Отменить подключение</button></div>','sharing-modal');
+}
+function hostPairControls(pair) {
+  if (!pair) return '<button class="btn primary" data-action="peer-host">'+icon('user',15)+'Пригласить соавтора</button>';
+  if (!pair.offer) return '<p role="status">Браузер готовит приглашение…</p>';
+  if (pair.replySet) return '<p role="status">Ответ принят. Соединяем устройства…</p>';
+  const value=roomHttp?location.origin+location.pathname+'#peer='+pair.offer:pair.offer;
+  return peerClipboard('Приглашение для одного соавтора',value,'Скопировать приглашение',roomHttp?'link':'code')+
+    '<p>'+(roomHttp?'Отправь ссылку соавтору.':'Отправь код соавтору. У себя в редакторе он выберет «Подключиться к ведущему».')+' Когда придёт ответ, вставь его сюда.</p>'+
+    '<form id="peer-answer-form">'+peerInput('Ответный код от соавтора','answer')+'<p class="peer-error" role="alert"></p><button type="submit" class="btn subtle">Принять ответ</button></form>';
+}
+function showPeerPanel() {
+  if (peerJoining) return peerGuestSetup(peerJoining);
+  const id=studio.active, session=peerSessions.get(id);
+  if (!session) return showPeerChoices();
+  const host=session.link.owner, ended=session.closed;
+  const title=ended?'Сеанс завершён':host?'Ты ведущий':'Сеанс с ведущим';
+  let content='<p class="room-project">'+icon('book',16)+esc(project().title)+'</p>';
+  if (session.notice) content+='<p class="peer-notice" role="status">'+esc(session.notice)+'</p>';
+  if (!ended && host) {
+    content+='<p>Держи эту вкладку открытой, пока вы пишете вместе.</p>'+hostPairControls(session.pending);
+    if (session.pending) content+='<button type="button" class="text-action peer-reset" data-action="peer-reset-invite">Отменить приглашение</button>';
+  }
+  content+='<p class="room-status" role="status"></p><button class="btn subtle" data-action="room-resolve" hidden>Разобрать правки</button>';
+  if (!ended) content+='<label class="field room-name"><span>Твоё имя в сеансе</span><input id="room-name" maxlength="60" value="'+esc(getNickname())+'"></label><h3>Сейчас в сеансе</h3><ul class="room-peers"></ul>';
+  if (ended) content+='<button class="btn primary" data-action="peer-join">Ввести новое приглашение</button>';
+  const leaveLabel=ended?'Вернуться к своей копии':host?'Завершить сеанс':'Отключиться';
+  modal(title,'<div class="modal-body" id="peer-panel" data-id="'+idAttr(id)+'">'+content+'</div><div class="form-footer"><button class="text-action" data-action="peer-stop">'+leaveLabel+'</button><span class="footer-spacer"></span><button class="btn subtle" data-action="close">Готово</button></div>','sharing-modal starts-modal');
+  updateSharingUI();
+}
+function resetPeerInvite() {
+  const session=peerSessions.get(studio.active);
+  if (!session?.pending) return;
+  cancelPeerPair(session.pending); session.pending=null; session.notice=''; showPeerPanel();
+}
+function cancelPeerJoin(retry) {
+  const pair=peerJoining; peerJoining=null; cancelPeerPair(pair);
+  clearPeerFragment();
+  if (retry) showPeerJoin(); else closeModal();
+}
+function endPeerFromPanel() {
+  const id=studio.active, session=peerSessions.get(id);
+  if (!session) return;
+  if (session.link.owner && session.members.size) {
+    confirmChange('Завершить сеанс?','Соавторы отключатся. У каждого останется сохранённая копия истории.',()=>stopPeer(id),'Завершить сеанс');
+  } else stopPeer(id);
+}
+
+</script>
+<script>
 const onlineEditor = 'https://razvilka-story-studio.valerka-rar.chatgpt.site/';
 const roomClient = uid();
 const roomRuntime = new Map();
@@ -2800,6 +3314,8 @@ const roomHttp = ['http:','https:'].includes(location.protocol);
 const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 let shareGeneration=0, invitationBusy=false, shareSetup=null;
 function roomLink(id=studio.active) {
+  const peer=peerSessions.get(id);
+  if(peer)return peer.link;
   return studio.rooms && Object.hasOwn(studio.rooms,id) ? studio.rooms[id] : null;
 }
 function runtimeFor(id) {
@@ -2831,15 +3347,17 @@ async function shareFetch(path,link=null,method='GET',body) {
 function roomIsEditing(id) {
   if(studio.active!==id)return false;
   return !!dragging||!!connectorDrag||!!pendingInsert&&!menu.hidden ||
-    (dialog.open&&!byId('sharing-panel')&&!byId('room-conflicts')) ||
+    (dialog.open&&!dialog.classList.contains('sharing-modal')) ||
     !!document.activeElement?.matches('[data-edit],.inline-title');
 }
 function roomStatus(link,r) {
+  if(link.direct&&r.stopped)return 'Сеанс завершён';
   if(r.conflict)return 'Обсудить правки';
   if(r.stopped)return 'Доступ закрыт';
   if(r.phase==='local')return 'Правки на устройстве';
   if(r.phase==='waiting')return 'Есть обновление';
   if(r.phase==='pending')return 'Сохраняем вместе…';
+  if(link.direct)return link.owner?(r.peers.length>1?'Ведущий · '+r.peers.length:'Ты ведущий'):'На связи';
   return r.peers.length?'В проекте · '+r.peers.length:'Общий проект';
 }
 function updateSharingUI() {
@@ -2851,20 +3369,21 @@ function updateSharingUI() {
   button.classList.toggle('shared',!!link);
   button.classList.toggle('attention',!!(r&&(r.conflict||r.stopped||r.phase==='local')));
   button.setAttribute('aria-label',link?'Совместная работа · '+label:'Пригласить соавтора');
-  const panel=byId('sharing-panel');
+  const panel=byId('sharing-panel')||byId('peer-panel');
   if(!link||!panel||panel.dataset.id!==studio.active)return;
   const status=panel.querySelector('.room-status');
-  if(status)status.textContent=r.notice||(r.phase==='pending'?'Отправляем изменения…':'Изменения синхронизированы');
+  if(status)status.textContent=r.notice||(r.phase==='pending'?'Отправляем изменения…':link.direct&&link.owner&&r.peers.length<2?'Ожидаем соавтора':'Изменения синхронизированы');
   const issue=panel.querySelector('[data-action="room-resolve"]');
   if(issue)issue.hidden=!r.conflict;
   const list=panel.querySelector('.room-peers');
   if(list){
-    const peers=r.peers.filter(p=>p.client!==roomClient);
+    const peers=r.peers.filter(p=>p.client!==(link.client||roomClient));
     list.innerHTML=[{name:getNickname()+' (ты)'},...peers].map(p=>'<li>'+icon('user',14)+esc(p.name)+'</li>').join('');
   }
 }
 function queueRoom(id,delay=0) {
-  if(!roomHttp||!roomLink(id))return;
+  const link=roomLink(id);
+  if(!link||!roomHttp&&!link.direct)return;
   const r=runtimeFor(id);
   if(r.stopped||r.conflict)return;
   clearTimeout(r.timer);
@@ -2874,6 +3393,7 @@ function queueRoom(id,delay=0) {
 // Retain the unacknowledged edits with their original base for reconciliation.
 function saveRoomDraft(id) {
   const link=roomLink(id), p=studio.projects.find(item=>item.id===id);
+  if(link?.direct)return;
   try{
     const key='razvilka.pending.'+id;
     const draft=link&&p?roomDocument(p):null;
@@ -2897,7 +3417,7 @@ function restoreRoomDrafts() {
 }
 function roomEdited() {
   const id=studio.active, link=roomLink(id);
-  if(!link||!roomHttp)return;
+  if(!link||!roomHttp&&!link.direct)return;
   saveRoomDraft(id);
   const r=runtimeFor(id);
   if(!r.stopped&&!r.conflict){r.phase='pending';r.retryAt=0;queueRoom(id,800);}
@@ -2911,6 +3431,7 @@ function saveRevision(id,link,state,document) {
   link.base=document;link.revision=state.revision;
   if(typeof state.owner==='boolean')link.owner=state.owner;
   saveRoomDraft(id);persist(false,id);
+  if(link.direct)rememberPeerRevision(id,link);
 }
 function integrateRoom(id,link,state,decisions={}) {
   const r=runtimeFor(id);
@@ -2939,9 +3460,16 @@ function integrateRoom(id,link,state,decisions={}) {
   if(changed&&studio.active===id)renderAll();
   if(r.phase==='pending')r.again=true;
 }
+function roomRequest(link,action,body) {
+  if(link.direct)return directRequest(link,action,body);
+  const path=roomPath(link);
+  if(action==='write')return shareFetch(path,link,'PUT',body);
+  if(action==='presence')return shareFetch(path+'/presence',link,'POST',body);
+  return shareFetch(path+'?since='+body.since,link);
+}
 async function syncRoom(id) {
   const r=runtimeFor(id), link=roomLink(id);
-  if(!link||r.stopped||r.conflict||!roomHttp)return;
+  if(!link||r.stopped||r.conflict||!roomHttp&&!link.direct)return;
   if(r.busy){r.again=true;return;}
   if(r.retryAt>Date.now()){queueRoom(id,r.retryAt-Date.now());return;}
   const alive=()=>roomLink(id)===link&&roomRuntime.get(id)===r&&!r.stopped;
@@ -2958,7 +3486,7 @@ async function syncRoom(id) {
     if(dirty){
       r.phase='pending';updateSharingUI();
       let state;
-      try{state=await shareFetch(roomPath(link),link,'PUT',{revision:link.revision,project:sent});}
+      try{state=await roomRequest(link,'write',{revision:link.revision,project:sent});}
       catch(e){
         if(e.status!==409||!e.body?.project)throw e;
         if(alive())integrateRoom(id,link,e.body);
@@ -2971,12 +3499,12 @@ async function syncRoom(id) {
     }
     if(!alive())return;
     const name=getNickname();
-    if(studio.active===id&&(r.renamePending||!document.hidden&&(r.pulseName!==name||Date.now()-r.pulse>30000))){
-      await shareFetch(roomPath(link)+'/presence',link,'POST',{client:roomClient,name});
+    if(studio.active===id&&(r.renamePending||!document.hidden&&(r.pulseName!==name||!link.direct&&Date.now()-r.pulse>30000))){
+      await roomRequest(link,'presence',{client:roomClient,name});
       if(!alive())return;
       r.pulse=Date.now();r.pulseName=name;r.renamePending=name!==getNickname();
     }
-    const latest=await shareFetch(roomPath(link)+'?since='+link.revision,link);
+    const latest=await roomRequest(link,'read',{since:link.revision});
     if(!alive())return;
     r.peers=latest.peers||[];link.owner=latest.owner;r.notice='';r.phase=r.again?'pending':'ready';
     if(latest.project)integrateRoom(id,link,latest);
@@ -2986,16 +3514,23 @@ async function syncRoom(id) {
     if(e.status===404){r.stopped=true;r.notice='Доступ по ссылке закрыт. В этом браузере осталась твоя копия.';}
     else{
       r.phase='local';r.backoff=Math.min(60,(r.backoff||2)*2);r.retryAt=Date.now()+r.backoff*1000;
-      r.notice=e.status===413||e.status===422?e.message:'Связь с хранилищем прервалась. Продолжай писать, повторим синхронизацию автоматически.';
+      r.notice=link.direct||[413,422].includes(e.status)?e.message:'Связь с хранилищем прервалась. Продолжай писать, повторим синхронизацию автоматически.';
     }
   } finally {
     r.busy=false;
     if(studio.active===id)updateSharingUI();
-    if(alive()&&r.again&&!r.waiting&&!r.conflict)queueRoom(id,200);
+    if(alive()&&link.direct&&r.waiting&&!r.conflict)queueRoom(id,1200);
+    else if(alive()&&r.again&&!r.waiting&&!r.conflict)queueRoom(id,200);
     else if(alive()&&r.retryAt>Date.now()&&studio.active===id&&!document.hidden)queueRoom(id,r.retryAt-Date.now());
   }
 }
-async function openSharing() {
+function openSharing() {
+  ++shareGeneration;
+  if(peerJoining||peerSessions.has(studio.active))return showPeerPanel();
+  if(roomLink()){showRoomPanel();queueRoom(studio.active);return;}
+  showPeerChoices();
+}
+async function openCloudSharing() {
   const id=studio.active, link=roomLink(id), generation=++shareGeneration;
   if(link){showRoomPanel();queueRoom(id);return;}
   if(!roomHttp){showOfflineSharing();return;}
@@ -3009,11 +3544,11 @@ async function openSharing() {
   }catch(e){
     if(studio.active!==id||generation!==shareGeneration||!byId('share-loading')||!dialog.open)return;
     if(e instanceof ShareRequestError&&[200,404,405].includes(e.status)){showOfflineSharing();return;}
-    modal('Совместная работа','<div class="modal-body"><p>Сейчас не удалось связаться с хранилищем. Проект сохранён в этом браузере.</p></div><div class="form-footer"><button class="btn primary" data-action="share-project">Повторить</button></div>','sharing-modal');
+    modal('Совместная работа','<div class="modal-body"><p>Сейчас не удалось связаться с хранилищем. Проект сохранён в этом браузере.</p></div><div class="form-footer"><button class="btn primary" data-action="room-cloud">Повторить</button></div>','sharing-modal');
   }
 }
 function showOfflineSharing() {
-  modal('Совместная работа','<div class="modal-body"><p>Чтобы пригласить соавтора, скачай проект и открой его через меню «Файл» в онлайн-редакторе.</p></div><div class="form-footer"><button class="btn subtle" data-action="export">Скачать проект</button><a class="btn primary" href="'+onlineEditor+'" target="_blank" rel="noopener noreferrer">Открыть редактор</a></div>','sharing-modal');
+  modal('Общая копия в облаке','<div class="modal-body"><p>Для облачной копии открой проект через меню «Файл» в онлайн-редакторе.</p></div><div class="form-footer"><button class="btn subtle" data-action="export">Скачать проект</button><a class="btn primary" href="'+onlineEditor+'" target="_blank" rel="noopener noreferrer">Открыть редактор</a></div>','sharing-modal');
 }
 async function createSharedRoom(button) {
   const id=studio.active;
@@ -3040,14 +3575,17 @@ function showRoomPanel() {
   const r=runtimeFor(id);
   const controls=r.stopped?'': '<label class="field"><span>Ссылка для редактирования</span><input class="invite-url" readonly value="'+esc(editLink(link))+'"></label><button class="btn primary" data-action="room-copy">'+icon('link',15)+'Скопировать ссылку</button>';
   const disconnect=link.owner&&!r.stopped?'Закрыть общий доступ':'Оставить локальную копию';
-  modal('Совместная работа','<div id="sharing-panel" class="modal-body" data-id="'+idAttr(id)+'"><p class="room-project">'+icon('book',16)+esc(project().title)+'</p>'+controls+'<p class="room-status" role="status"></p><button class="btn subtle" data-action="room-resolve" hidden>Разобрать правки</button><label class="field room-name"><span>Твоё имя для соавторов</span><input id="room-name" maxlength="60" value="'+esc(getNickname())+'"></label><h3>Сейчас в проекте</h3><ul class="room-peers"></ul></div><div class="form-footer"><button class="text-action" data-action="room-leave">'+disconnect+'</button><span class="footer-spacer"></span><button class="btn subtle" data-action="close">Готово</button></div>','sharing-modal');
+  const peerOptions='<details class="peer-cloud"><summary>Сеанс на своём устройстве</summary><div class="peer-choices">'+
+    peerChoice('peer-host-copy','user','Стать ведущим с копией проекта','Создай отдельную локальную копию этой истории для прямого соединения.')+
+    peerChoice('peer-join','link','Подключиться к ведущему','Открой приглашение в другой проект.')+'</div></details>';
+  modal('Совместная работа','<div id="sharing-panel" class="modal-body" data-id="'+idAttr(id)+'"><p class="room-project">'+icon('book',16)+esc(project().title)+'</p>'+controls+'<p class="room-status" role="status"></p><button class="btn subtle" data-action="room-resolve" hidden>Разобрать правки</button><label class="field room-name"><span>Твоё имя для соавторов</span><input id="room-name" maxlength="60" value="'+esc(getNickname())+'"></label><h3>Сейчас в проекте</h3><ul class="room-peers"></ul>'+peerOptions+'</div><div class="form-footer"><button class="text-action" data-action="room-leave">'+disconnect+'</button><span class="footer-spacer"></span><button class="btn subtle" data-action="close">Готово</button></div>','sharing-modal starts-modal');
   updateSharingUI();
 }
 async function copyInvitation() {
   const field=dialog.querySelector('.invite-url');
   if(!field)return;
-  try {await navigator.clipboard.writeText(field.value);toast('Ссылка скопирована');}
-  catch {field.focus();field.select();toast('Ссылка выделена для копирования');}
+  try {await navigator.clipboard.writeText(field.value);toast(field.dataset.kind==='code'?'Код скопирован':'Приглашение скопировано');}
+  catch {field.focus();field.select();toast('Текст выделен для копирования');}
 }
 function saveNickname(input) {
   const name=input.value.trim().slice(0,60)||getNickname();
@@ -3104,8 +3642,11 @@ async function joinInvitation() {
   } finally {invitationBusy=false;updateSharingUI();}
 }
 function initializeSharing() {
-  if(!roomHttp)return;
-  window.addEventListener('hashchange',joinInvitation);
+  const handleInvitation=()=>{
+    if(location.hash.startsWith('#peer='))showPeerJoin(location.hash.slice(6));
+    else if(roomHttp&&location.hash.startsWith('#room='))joinInvitation();
+  };
+  window.addEventListener('hashchange',handleInvitation);
   const resume=()=>{
     for(const p of studio.projects){
       const link=roomLink(p.id);
@@ -3116,7 +3657,8 @@ function initializeSharing() {
   window.addEventListener('online',resume);
   function flush() {
     const link=roomLink(), r=roomRuntime.get(studio.active);
-    if(!link||r?.conflict||r?.waiting||r?.stopped)return;
+    if(!link||!link.direct&&!roomHttp||r?.conflict||r?.waiting||r?.stopped)return;
+    if(link.direct){syncRoom(studio.active);return;}
     const current=roomDocument(project());if(sameVersion(current,link.base))return;
     const body=JSON.stringify({revision:link.revision,project:current});
     if(new Blob([body]).size>60000){queueRoom(studio.active);return;}
@@ -3127,10 +3669,10 @@ function initializeSharing() {
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else resume();});
   window.addEventListener('pagehide',flush);
   document.addEventListener('focusout',()=>{if(roomRuntime.get(studio.active)?.waiting)queueRoom(studio.active,100);});
-  setInterval(()=>{if(!document.hidden&&roomLink())queueRoom(studio.active);},4000);
-  if(location.hash.startsWith('#room='))joinInvitation();
-  else if(new URLSearchParams(location.search).get('sharing')==='1'){
-    const url=new URL(location.href);url.searchParams.delete('sharing');history.replaceState(null,'',url.pathname+url.search+url.hash);openSharing();
+  if(roomHttp)setInterval(()=>{if(!document.hidden&&roomLink()&&!roomLink().direct)queueRoom(studio.active);},4000);
+  if(location.hash.startsWith('#room=')||location.hash.startsWith('#peer='))handleInvitation();
+  else if(roomHttp&&new URLSearchParams(location.search).get('sharing')==='1'){
+    const url=new URL(location.href);url.searchParams.delete('sharing');history.replaceState(null,'',url.pathname+url.search+url.hash);openCloudSharing();
   } else resume();
 }
 
@@ -3473,6 +4015,14 @@ function handleAction(action,button,e) {
     case 'file-menu': showMenu(button,menuItem('projects','grid','Мои проекты')+menuItem('share-project','user','Совместная работа')+menuItem('project-settings','sliders','Параметры проекта')+'<hr>'+menuItem('undo','undo','Отменить действие',past.length?'':'disabled')+menuItem('redo','redo','Повторить действие',future.length?'':'disabled')+'<hr>'+menuItem('export','download','Скачать проект')+menuItem('import','upload','Открыть из файла')+'<hr>'+menuItem('shortcuts','keyboard','Горячие клавиши'));break;
     case 'projects': showProjects();break;
     case 'share-project': openSharing();break;
+    case 'room-cloud': openCloudSharing();break;
+    case 'peer-host': hostPeer();break;
+    case 'peer-host-copy': hostPeer(true);break;
+    case 'peer-join': showPeerJoin();break;
+    case 'peer-stop': endPeerFromPanel();break;
+    case 'peer-reset-invite': resetPeerInvite();break;
+    case 'peer-cancel-join': cancelPeerJoin(false);break;
+    case 'peer-retry-join': cancelPeerJoin(true);break;
     case 'room-create': createSharedRoom(button);break;
     case 'room-copy': copyInvitation();break;
     case 'room-resolve': resolveRoomDialog();break;
@@ -3619,6 +4169,8 @@ dialog.addEventListener('submit',e=>{
     if (!field.value.trim()) { field.setCustomValidity('Заполните это поле');field.reportValidity(); field.addEventListener('input',()=>field.setCustomValidity(''),{once:true});return; }
   }
   switch(form.id) {
+    case 'peer-join-form': joinPeer(value('offer'));break;
+    case 'peer-answer-form': applyPeerAnswer(value('answer'));break;
     case 'room-conflicts': acceptRoomChoices(form,ctx);break;
     case 'choice-form': saveWrittenChoice(form,ctx);break;
     case 'project-form': {
@@ -3756,7 +4308,7 @@ window.addEventListener('storage',e=>{
 document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon,el.dataset.icon==='chevron-right'?12:15);});
 narrowMap.addEventListener('change',()=>{ui.inspector=!narrowMap.matches&&innerWidth>=1000;if(ui.page==='map')renderAll(true);});
 window.addEventListener('pagehide',rememberPlace);
-restoreRoomDrafts();persist(false);resumePlace();initializeSharing();
+restoreRoomDrafts();restorePeerJournals();persist(false);resumePlace();initializeSharing();
 
 </script>
 </body>
